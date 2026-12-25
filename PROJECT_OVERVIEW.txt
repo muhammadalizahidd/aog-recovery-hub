@@ -1,0 +1,149 @@
+AOG RECOVERY COORDINATION HUB
+What the project does today (25 December 2026)
+
+
+IN SHORT
+
+AOG means "aircraft on ground": a plane has a fault and cannot fly until
+it is fixed. This web app is a control desk for that situation. It follows
+one grounded aircraft from the first report until it flies again: which
+part is needed, which supplier to use, when the part will arrive, and what
+to tell the customer.
+
+It is a working demo. The airline, aircraft, parts, suppliers and messages
+are all fictional. It does not decide whether a part or an aircraft is safe
+or approved to fly.
+
+
+WHO USES IT
+
+AOG coordinator        Opens incidents, asks suppliers for quotes, closes
+                       incidents
+Maintenance reviewer   Confirms part numbers, reviews documents, records
+                       the aircraft's release
+Duty manager           Approves suppliers and customer updates
+Management viewer      Reads everything, changes nothing
+
+Each role can only do its own job. The server enforces this. In the app:
+
+- Every task shows the name and role of the person who must do it.
+- Aircraft waiting for you come first, under "Your turn".
+- A padlock marks anything your role cannot do, and names the role that can.
+- The "How it works" page has a full table of who can do what.
+- When the next step is for someone else, the demo changes to that person and
+  says so. You can also change role in the menu at the top right.
+
+
+HOW AN INCIDENT WORKS
+
+ 1. The coordinator pastes a technician's note. The app fills in the form
+    and shows what information is missing.
+ 2. The app suggests an urgency level from fixed rules. The coordinator
+    sets it.
+ 3. The maintenance reviewer confirms the part number.
+ 4. The coordinator sends quote requests to suppliers, with a deadline.
+ 5. Replies arrive. The app reads the price, delivery time and other
+    details from each one, and the coordinator checks them.
+ 6. The app scores each supplier out of 100:
+       Time to aircraft   40%
+       Documents          30%
+       Shipping risk      15%
+       Price              15%
+ 7. The maintenance reviewer reviews the supplier's documents.
+ 8. The duty manager approves a supplier and gives a reason. The app blocks
+    approval if a required document is missing, the part number is
+    different, the quote has expired, or nobody has reviewed the documents.
+ 9. The app tracks the delivery. If it is delayed, the arrival time changes,
+    the old time is kept, and a new customer update is drafted.
+10. The duty manager approves each customer update before it is sent.
+11. The part arrives and is checked. The reviewer records that the aircraft
+    was released. The release itself happens outside this app.
+12. The coordinator closes the incident once all closing checks pass.
+
+
+THE SCREENS
+
+Aircraft      Every grounded aircraft on a line showing its time on the
+              ground, with the next step and who does it
+One incident  Its timeline, whose turn it is, all 13 steps, suppliers,
+              messages and history
+Parts         Every part needed and how far along it is
+Summary       Average time on the ground, overdue actions and past incidents
+How it works  Roles, the 13 steps, and who can do what
+
+There is also a form for opening an incident, and a PDF report for each one.
+
+
+THE DEMO STORY
+
+Choose "Start the guided story" on the first page. Each incident page then
+shows the current step and who must do it. The demo changes to that person for
+you when a step is finished.
+
+An aircraft is grounded in Dallas and needs a valve. Tamarind is faster and
+cheaper, but a document is missing, so the app blocks it. Copperline is
+slower but has complete documents, and scores 80.1 against 78.0. After
+Copperline is approved, the courier reports a three-hour delay.
+
+The bar at the bottom of the screen runs the demo. "Start demo" carries out
+the steps on screen, one after another, until the incident is closed. A
+pointer shows each click, and a label says what is clicked and why. It changes
+to the right role, fills in the fields and opens the next screen. While the
+team waits for a supplier or courier, the simulated clock runs until something
+happens. "Stop demo" stops it at any time, and "Start demo" carries on from
+there. "Jump to a stage" loads a later point, and "Start over" clears your
+changes.
+
+Forms with empty fields have an "Autofill" button. It fills only the empty
+fields, with made-up sample data, and never submits the form.
+
+
+WHAT IS REAL AND WHAT IS SIMULATED
+
+Working:     The full workflow, scoring, approval checks, role limits,
+             history log, document upload and PDF report.
+Simulated:   Supplier replies, courier messages, sample certificates and
+             the clock. Sending is simulated too: no email leaves the app.
+Not built:   Real email, supplier or courier connections, purchase orders,
+             payments, customer login and a mobile app.
+
+
+CURRENT SETUP
+
+Database     None needed. Changes are kept in the app's memory: they survive
+             a page refresh and are cleared when the app stops. Supabase can
+             be connected later to keep them.
+AI           Not switched on. The app shows saved samples and templates,
+             labelled as such. Live AI needs an API key and has not been
+             tested with the real service.
+Hosting      Runs on this computer only. It is not online.
+Built with   React (screens), Node.js (server), PostgreSQL (optional data)
+
+
+HOW TO START IT
+
+1. Open a terminal in the project folder.
+2. Run:  npm start
+3. Open  http://localhost:4000  and choose "Start the guided story".
+
+On a new computer, install Node.js 22 or later, then run "npm install" and
+"npm run build" first.
+
+
+STILL TO DO
+
+- Connect Supabase, if changes must be kept
+- Add an AI key, if live AI is wanted
+- Ask someone with AOG experience to confirm the scoring and urgency rules,
+  which are proposals for now
+- Confirm the client accepts Node.js, because their brief suggested .NET
+- Before putting it online, turn off demo mode and set a private password
+- Record the two-minute overview video
+
+
+MORE DETAIL
+
+README.md                 Setup, Supabase and moving to another server
+docs/DEMO_SCRIPT.md       What to click and say in a presentation
+docs/PRD.md               Full requirements
+docs/ARCHITECTURE.md      Technical overview and status
