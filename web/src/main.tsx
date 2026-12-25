@@ -1,4 +1,5 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { localFetch } from '#backend';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import '@fontsource-variable/inter';
@@ -85,7 +86,7 @@ function App() {
     },
   }, [state, refresh, say, handover, accountOpen]);
 
-  if (state === undefined) return <main className="page"><Loading error={failed} /></main>;
+  if (state === undefined) return <main className="page"><Loading error={failed} text={localFetch ? 'Starting the demo. This takes a few seconds.' : undefined} /></main>;
   if (!hub) return <Login onDone={refresh} />;
   return (
     <HubContext value={hub}>
@@ -146,7 +147,7 @@ function Frame({ signOut }: { signOut: () => void }) {
         </Routes>
       </main>
       <footer className={hub.state.demo ? 'foot docked' : 'foot'}>
-        Synthetic data, illustrative scenario. Every aircraft, part, company and message is fictional. Nothing here establishes parts eligibility, conformity or airworthiness.{hub.state.storage === 'memory' && ' Changes last until the app is stopped.'}
+        Synthetic data, illustrative scenario. Every aircraft, part, company and message is fictional. Nothing here establishes parts eligibility, conformity or airworthiness.{hub.state.storage === 'memory' && ' Changes last until the app is stopped.'}{hub.state.storage === 'browser' && ' Changes stay in this browser tab.'}
       </footer>
       {hub.state.demo && <Presenter />}
     </>

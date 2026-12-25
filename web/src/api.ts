@@ -1,8 +1,9 @@
+import { localFetch } from '#backend';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 export type Role = 'coordinator' | 'reviewer' | 'manager' | 'viewer';
 export type User = { name: string; role: Role; email: string };
-export type State = { now: string; rev: number; next_at: string | null; user: User; team: Record<Role, string>; demo: boolean; storage: 'memory' | 'server'; ai: { live: boolean; model: string | null } };
+export type State = { now: string; rev: number; next_at: string | null; user: User; team: Record<Role, string>; demo: boolean; storage: 'memory' | 'server' | 'browser'; ai: { live: boolean; model: string | null } };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public field?: string) {
@@ -19,12 +20,16 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   const file = body instanceof Blob;
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await (localFetch ?? fetch)(`/api${path}`, {
       method,
       headers: body === undefined ? {} : { 'Content-Type': file ? body.type : 'application/json' },
       body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     });
-  } catch {
+  } catch (e) {
+    if (localFetch) {
+      console.error(e);
+      throw new ApiError(0, 'The demo could not start in this browser. Reload the page, or try another browser');
+    }
     throw new ApiError(0, 'Cannot reach the server. Check that it is running');
   }
   const data = await res.json().catch(() => ({}));

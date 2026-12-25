@@ -117,5 +117,5 @@ export function Dialog({ title, onClose, side, children }: { title: string; onCl
   );
 }
 
-export const Loading = ({ error }: { error?: Error }) =>
-  error ? <p className="notice" role="alert">{error.message}</p> : <p className="quiet loading" role="status">Loading</p>;
+export const Loading = ({ error, text = 'Loading' }: { error?: Error; text?: string }) =>
+  error ? <p className="notice" role="alert">{error.message}</p> : <p className="quiet loading" role="status">{text}</p>;

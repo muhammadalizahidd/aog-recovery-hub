@@ -70,4 +70,12 @@ The `db:` commands need `DATABASE_URL`. Set `TEST_DATABASE_URL` to run the main 
 ## Documents
 
 [PRD](docs/PRD.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md), [architecture and status](docs/ARCHITECTURE.md), [demo script](docs/DEMO_SCRIPT.md)
-"# aog-recovery-hub" 
+"# aog-recovery-hub"
+
+## Deploy to Netlify
+
+Connect the repository on Netlify and push. `netlify.toml` holds all the settings, so leave the base directory, build command and publish directory empty on the site itself. No environment variables are needed.
+
+Netlify serves files only, so in that build the server code and its database run inside the visitor's browser tab. Each visitor has a separate demo, a page reload keeps it, and closing the tab clears it. AI shows saved samples, because a key must never be put in a web page. To share data between people, use PostgreSQL or live AI, run `npm start` on a Node host instead.
+
+To build the same site locally: `npm run build:static` (output in `web/dist-static`).
