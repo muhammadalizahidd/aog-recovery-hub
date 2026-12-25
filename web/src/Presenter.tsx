@@ -25,6 +25,7 @@ export function Presenter() {
   const token = useRef(0);
   const latest = useRef(hub);
   latest.current = hub;
+  const [more, setMore] = useState(false);
   const navigate = useNavigate();
   const story = useStory();
   const { pathname } = useLocation();
@@ -95,18 +96,23 @@ export function Presenter() {
     <aside className={`dock${step ? ' running' : ''}`} aria-label="Demo clock">
       <p>
         <b>{clock(state.now)}</b>
-        <span aria-live="polite"><strong>{step?.title ?? 'Demo clock'}</strong>{step?.detail ?? `${longDate(state.now)}, US Central`}</span>
+        <span aria-live="polite"><strong>{step?.title ?? 'Demo clock'}</strong><small>{step?.detail ?? <>{longDate(state.now)}<span className="wide-only">, US Central</span></>}</small></span>
       </p>
       <div>
         {step
-          ? <button type="button" onClick={stop}>Stop demo</button>
-          : <button type="button" id="next-step" disabled={playing || jumping} onClick={next} title="Carry out the steps on screen, one after another, until you stop">Start demo</button>}
+          ? <button type="button" className="go" onClick={stop}>Stop demo</button>
+          : <button type="button" className="go" id="next-step" disabled={playing || jumping} onClick={next} title="Carry out the steps on screen, one after another, until you stop">Start demo</button>}
+        <button type="button" className="more-toggle phone" aria-label="More demo controls" aria-expanded={more || playing} onClick={() => setMore(!more)}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.8" /><circle cx="10" cy="10" r="1.8" /><circle cx="16" cy="10" r="1.8" /></svg>
+        </button>
+        <div className={`dock-more${(more || playing) && !step ? ' open' : ''}`}>
         <button type="button" disabled={busy} id="run-clock" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Let time run'}</button>
-        <select aria-label="Jump to a point in the Dallas story" value="" disabled={busy} onChange={(e) => jump(e.target.value)}>
+        <select aria-label="Jump to a point in the Dallas story" value="" disabled={busy} onChange={(e) => { setMore(false); jump(e.target.value); }}>
           <option value="" disabled>{jumping ? 'Loading' : 'Jump to a stage'}</option>
           {CHAPTERS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button type="button" disabled={busy} onClick={() => { setPlaying(false); story(); }}>Start over</button>
+        <button type="button" disabled={busy} onClick={() => { setPlaying(false); setMore(false); story(); }}>Start over</button>
+        </div>
       </div>
     </aside>
   );

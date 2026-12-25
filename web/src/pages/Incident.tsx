@@ -33,7 +33,10 @@ export function Incident() {
 
   return (
     <div className="incident">
-      <Link className="back" to="/">All aircraft</Link>
+      <div className="crumbs">
+        <Link className="back" to="/">All aircraft</Link>
+        <a className="back phone" href={`/api/incidents/${id}/report.pdf`} target="_blank" rel="noreferrer">PDF report</a>
+      </div>
       <div className="title">
         <div>
           <h1 className="reg">{i.registration}</h1>
@@ -46,11 +49,11 @@ export function Incident() {
         label={marks.map((m) => `${m.label} ${m.time}`).join(', ')} />
       <Next key={`${d.next.key}-${d.next.role}-${state.user.role}`} d={d} />
       <nav className="tabs" aria-label="Incident">
-        <NavLink to={`/incidents/${id}`} end>Steps and updates</NavLink>
+        <NavLink to={`/incidents/${id}`} end>Steps<span className="wide-only">&nbsp;and updates</span></NavLink>
         <NavLink to={`/incidents/${id}/suppliers`}>Suppliers</NavLink>
         <NavLink to={`/incidents/${id}/messages`}>Messages</NavLink>
         <NavLink to={`/incidents/${id}/history`}>History</NavLink>
-        <a href={`/api/incidents/${id}/report.pdf`} target="_blank" rel="noreferrer">PDF report</a>
+        <a className="wide-only" href={`/api/incidents/${id}/report.pdf`} target="_blank" rel="noreferrer">PDF report</a>
       </nav>
       <Routes>
         <Route index element={<Overview d={d} over={over} />} />

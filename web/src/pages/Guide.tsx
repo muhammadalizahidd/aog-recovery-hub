@@ -49,7 +49,7 @@ export function Guide() {
         <p className="quiet">The server enforces this table. A padlock in the app marks anything your role cannot do.</p>
         <div className="scroll">
           <table className="matrix">
-            <thead><tr><th scope="col">Operation</th>{ROLE_KEYS.map((r) => <th scope="col" key={r} className={r === state.user.role ? 'me' : ''}>{roleTitle(r)}{r === state.user.role && <small>You</small>}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Operation</th>{ROLE_KEYS.map((r) => <th scope="col" key={r} className={r === state.user.role ? 'me' : ''}><span>{roleTitle(r)}{r === state.user.role && <small>You</small>}</span></th>)}</tr></thead>
             {GROUPS.map((g) => (
               <tbody key={g}>
                 <tr><th scope="rowgroup" colSpan={5}>{g}</th></tr>

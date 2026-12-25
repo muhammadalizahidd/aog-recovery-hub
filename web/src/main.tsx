@@ -122,19 +122,24 @@ function Frame({ signOut }: { signOut: () => void }) {
   useEffect(() => {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) main.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' });
   }, [pathname]);
+  const links = (
+    <>
+      <NavLink to="/" end className={({ isActive }) => (isActive || /^\/(incidents|new)/.test(pathname) ? 'active' : '')}>Aircraft</NavLink>
+      <NavLink to="/parts">Parts</NavLink>
+      <NavLink to="/summary">Summary</NavLink>
+      <NavLink to="/guide">How it works</NavLink>
+    </>
+  );
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <NavLink to="/" className="brand"><Plane />AOG Recovery</NavLink>
-        <nav aria-label="Main">
-          <NavLink to="/" end className={({ isActive }) => (isActive || /^\/(incidents|new)/.test(pathname) ? 'active' : '')}>Aircraft</NavLink>
-          <NavLink to="/parts">Parts</NavLink>
-          <NavLink to="/summary">Summary</NavLink>
-          <NavLink to="/guide">How it works</NavLink>
-        </nav>
+        <nav className="main-nav" aria-label="Main">{links}</nav>
         <AccountMenu signOut={signOut} />
       </header>
+      {/* On phones the links sit under the bar and scroll away with the page. */}
+      <nav className="main-nav phone" aria-label="Main">{links}</nav>
       <main id="main" className="page" ref={main} tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Board />} />

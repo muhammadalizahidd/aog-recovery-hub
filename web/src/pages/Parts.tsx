@@ -22,7 +22,7 @@ export function Parts() {
   return (
     <>
       <h1>Parts we need</h1>
-      <p className="lead">Each card is one part for one grounded aircraft. It moves from left to right as the team works. Select a card to act on it.</p>
+      <p className="lead">Each card is one part for one grounded aircraft. It moves from stage to stage as the team works. Select a card to act on it.</p>
       <div className="scroll">
         <div className="lanes">
           {COLUMNS.map(([label, keys]) => {

@@ -102,7 +102,7 @@ async function step(p: Pilot): Promise<boolean> {
     const incident = /^\/incidents\/\d+/.exec(path)?.[0];
     if (here() !== path && !(incident && here().startsWith(incident))) {
       const target = incident ?? path;
-      if (!link(target, 'main')() && here() !== '/' && link('/', '.top nav')()) await click(link('/', '.top nav'), 'Open "Aircraft"', 'This is the list of aircraft on the ground.');
+      if (!link(target, 'main')() && here() !== '/' && link('/', '.main-nav')()) await click(link('/', '.main-nav'), 'Open "Aircraft"', 'This is the list of aircraft on the ground.');
       await until('the link', link(target, 'main'), 2500).catch((e) => { if (e instanceof Stopped) throw e; });
       if (link(target, 'main')()) await click(link(target, 'main'), incident ? 'Open this aircraft' : 'Open the report form', incident ? 'Its next step is waiting.' : 'Every recovery starts with a report.');
       else p.go(target);
@@ -204,7 +204,7 @@ async function step(p: Pilot): Promise<boolean> {
     case 'read_quote': {
       if (look(`read-${n.request_id}`)) await press(`read-${n.request_id}`, 'The AI takes the price, time and other values out of the email.');
       const reader = (await until('the quote', () => look(`confirm-${n.request_id}`), 60_000)).closest<HTMLElement>('.reader')!;
-      await show(reader, 'Compare the values with the email', 'The email is beside the form, so that a person can check each value.');
+      await show(reader, 'Compare the values with the email', 'The email is next to the form, so that a person can check each value.');
       await press(`confirm-${n.request_id}`, 'The values are right, so this quote now counts.');
       break;
     }

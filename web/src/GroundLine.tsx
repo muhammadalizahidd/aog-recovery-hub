@@ -15,6 +15,7 @@ export function GroundLine({ from, to, start, now, end, done, marks = [], label 
   const [a, n] = [x(start), x(now)];
   const e = end && ms(end) > ms(now) ? x(end) : n;
   return (
+    <>
     <div className="ground" role="img" aria-label={label}>
       <i className="taxi" style={{ left: `${a}%`, width: `${n - a}%` }} />
       {!done && e > n && <i className="taxi ahead" style={{ left: `${n}%`, width: `${e - n}%` }} />}
@@ -27,5 +28,8 @@ export function GroundLine({ from, to, start, now, end, done, marks = [], label 
       ))}
       <span className="craft" style={{ left: `max(30px, ${n}%)`, '--start': `max(30px, ${a}%)` } as CSSProperties}><Plane /></span>
     </div>
+    {/* Phones have no room for labels on the line, so they get this list. */}
+    {marks.length > 0 && <ul className="marks phone" aria-hidden="true">{marks.map((m, i) => <li key={i}><b>{m.time}</b>{m.label}</li>)}</ul>}
+    </>
   );
 }

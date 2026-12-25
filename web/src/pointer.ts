@@ -3,7 +3,12 @@
 // readers because the clock bar announces the same text.
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const HEADER = 84;
+/** Where the page starts, below the bars that stay at the top. */
+const ceiling = () => {
+  const tabs = document.querySelector<HTMLElement>('.tabs');
+  const stuck = tabs && getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0;
+  return (document.querySelector<HTMLElement>('.top')?.offsetHeight ?? 0) + stuck + 14;
+};
 type Wait = (ms: number) => Promise<void>;
 
 const layer = document.createElement('div');
@@ -57,6 +62,7 @@ async function reveal(el: HTMLElement, wait: Wait) {
     el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
     return wait(800);
   }
+  const HEADER = ceiling();
   const room = floor() - HEADER;
   if (r.top >= HEADER && r.bottom <= floor() - 60) return;
   await scrollToY(scrollY + r.top - HEADER - (r.height < room ? (room - r.height) / 2 : 8), wait);
@@ -65,6 +71,7 @@ async function reveal(el: HTMLElement, wait: Wait) {
 function place(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   const big = r.height > 130;
+  const HEADER = ceiling();
   return { x: Math.min(r.right - 14, r.left + (big ? Math.min(r.width * 0.5, 320) : r.width * 0.62)), y: big ? Math.max(HEADER + 30, Math.min(r.top + 56, floor() - 40)) : r.top + r.height * 0.6 };
 }
 
