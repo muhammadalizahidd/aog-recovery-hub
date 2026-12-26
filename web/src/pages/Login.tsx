@@ -4,10 +4,12 @@ import { api, useBusy, type User } from '../api';
 import { ROLE_INFO } from '../../../shared/permissions.js';
 import { roleTitle } from '../format';
 import { Title } from '../InfoMark';
+import { picture, useTheme } from '../theme';
 import { Avatar, Brand, Field } from '../ui';
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
   const [options, setOptions] = useState<{ quick: boolean; accounts: User[] }>();
+  const theme = useTheme();
   const navigate = useNavigate();
   const [failure, setFailure] = useState('');
   const [email, setEmail] = useState('');
@@ -36,7 +38,7 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
   );
   return (
     <main className="login">
-      <img src="/img/gate.webp" alt="" />
+      <img src={picture('gate', theme)} alt="" />
       <Link to="/" className="brand"><Brand /></Link>
       <section>
         <Title about="login">Sign in</Title>

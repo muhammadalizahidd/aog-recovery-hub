@@ -67,6 +67,8 @@ An aircraft that cannot fly waits on a wet stand at night. Green is the night an
 - **Paper, sheet and soft**: the page, the white surfaces on it and quiet panels.
 - **Red** (#b32318): critical, overdue, missing and errors only.
 
+The visitor can pick a second theme, **Navy and brass**, from the palette button in the top bar. It sets the same variables to navy, brass and ivory (see `:root[data-theme=navy]` in `styles.css`) and has its own aircraft pictures. Never write a colour straight into a rule: use a variable, so both themes follow.
+
 **The Gold Rule.** Gold always means "look here now".
 
 ## Typography

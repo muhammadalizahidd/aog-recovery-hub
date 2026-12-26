@@ -8,6 +8,7 @@ import { Guide } from './pages/Guide';
 import { Incident, NewIncident } from './pages/Incident';
 import { Parts } from './pages/Parts';
 import { Setup } from './pages/Setup';
+import { ThemeMenu } from './ThemeMenu';
 import { Brand } from './ui';
 
 /** The app after signing in: the bar, the pages and the footer. */
@@ -42,6 +43,7 @@ export default function Frame({ signOut }: { signOut: () => void }) {
       <header className="top">
         <NavLink to="/dashboard" className="brand"><Brand /></NavLink>
         <nav className="main-nav" aria-label="Main">{links}</nav>
+        <ThemeMenu />
         <AccountMenu signOut={signOut} />
       </header>
       {/* On phones the links sit under the bar and scroll away with the page. */}

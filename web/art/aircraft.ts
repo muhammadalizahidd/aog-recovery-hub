@@ -3,8 +3,17 @@ import * as THREE from 'three';
 // The aircraft on the front page, built from cross-sections in code. It is a fictional type (SJ-200)
 // in a fictional livery, so no real airline or photograph is involved. Units are metres, nose along +x.
 
-const GREEN = '#0b4634';
-const GOLD = '#f0b429';
+// `theme=navy` in the address of the picture page gives the colours of the second theme.
+export const NAVY = new URLSearchParams(location.search).get('theme') === 'navy';
+/** The same shade in blue where the first theme has green. */
+export const shade = (hex: string) => {
+  const c = new THREE.Color(hex);
+  const h = c.getHSL({ h: 0, s: 0, l: 0 });
+  if (NAVY && h.h > 0.3 && h.h < 0.5) c.setHSL(0.592, h.s * 0.9, h.l);
+  return `#${c.getHexString()}`;
+};
+const GREEN = NAVY ? '#16304f' : '#0b4634';
+const GOLD = NAVY ? '#dcae68' : '#f0b429';
 const PAPER = '#f3f4ee';
 const LENGTH = 35;
 const NOSE = 17.5;
@@ -234,12 +243,12 @@ export function buildAircraft(): Aircraft {
     return m;
   };
   const paint = std({ map: bodyPaint(false), emissiveMap: bodyPaint(true), emissive: '#ffffff', emissiveIntensity: 1.5, roughness: 0.32, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12 });
-  const white = std({ color: '#dfe4de', roughness: 0.38, metalness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+  const white = std({ color: shade('#dfe4de'), roughness: 0.38, metalness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.2 });
   const green = std({ color: GREEN, roughness: 0.3, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1 });
-  const metal = std({ color: '#c9d1cc', roughness: 0.18, metalness: 1 });
-  const dark = std({ color: '#161d1a', roughness: 0.6, metalness: 0.4 });
-  const rubber = std({ color: '#0d1110', roughness: 0.9 });
-  const wire = new THREE.LineBasicMaterial({ color: '#bfe0cf', transparent: true, opacity: 0, depthWrite: false });
+  const metal = std({ color: shade('#c9d1cc'), roughness: 0.18, metalness: 1 });
+  const dark = std({ color: shade('#161d1a'), roughness: 0.6, metalness: 0.4 });
+  const rubber = std({ color: shade('#0d1110'), roughness: 0.9 });
+  const wire = new THREE.LineBasicMaterial({ color: shade('#bfe0cf'), transparent: true, opacity: 0, depthWrite: false });
   const add = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -279,7 +288,7 @@ export function buildAircraft(): Aircraft {
     add(loft(wing.slice(18)), green);
     draw(wing, 2, 6);
     // Joints of the flaps and ailerons, slightly above the surface
-    const joint = new THREE.LineBasicMaterial({ color: '#7f8d86', transparent: true });
+    const joint = new THREE.LineBasicMaterial({ color: shade('#7f8d86'), transparent: true });
     skin.push(joint);
     const at = (r: number, f: number) => { const ring = wing[r]; const p = ring[Math.round((1 - f) * 22)]; return new THREE.Vector3(p[0], p[1] + 0.012, p[2]); };
     const seam = (pts: THREE.Vector3[]) => group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), joint));

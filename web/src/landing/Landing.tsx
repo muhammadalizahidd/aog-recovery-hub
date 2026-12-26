@@ -6,6 +6,8 @@ import { FLOW } from '../../../shared/flow.js';
 import { DALLAS_NOTE, SUPPLIERS } from '../../../server/src/samples.js';
 import { hours, money } from '../format';
 import { useSlide } from '../slide';
+import { picture, useTheme } from '../theme';
+import { ThemeMenu } from '../ThemeMenu';
 import { InfoMark } from '../InfoMark';
 import { Brand } from '../ui';
 import { useProgress } from './useProgress';
@@ -33,7 +35,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       <header className={`site${past ? ' solid-bar' : ''}`}>
         <a href="#top" className="brand"><Brand /></a>
         <nav aria-label="On this page"><a href="#recovery">The first report</a><a href="#compare">Suppliers</a><a href="#team">The team</a><a href="#limits">Who decides</a></nav>
-        <div><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login" {...soon}>Sign in</Link></div>
+        <div><ThemeMenu /><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login" {...soon}>Sign in</Link></div>
       </header>
       <main>
         <Stand go={go} />
@@ -47,9 +49,10 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-const Picture = ({ name, alt, ...rest }: { name: string; alt: string; fetchPriority?: 'high' | 'low' }) => (
-  <picture><source media="(max-aspect-ratio: 4/5)" srcSet={`/img/${name.replace('stand', 'stand-phone')}.webp`} /><img src={`/img/${name}.webp`} alt={alt} {...rest} /></picture>
-);
+const Picture = ({ name, alt, ...rest }: { name: string; alt: string; fetchPriority?: 'high' | 'low' }) => {
+  const theme = useTheme();
+  return <picture><source media="(max-aspect-ratio: 4/5)" srcSet={picture(name.replace('stand', 'stand-phone'), theme)} /><img src={picture(name, theme)} alt={alt} {...rest} /></picture>;
+};
 
 /** The aircraft that cannot leave. Scrolling peels its skin back from the nose to show why. */
 function Stand({ go }: { go: React.ReactNode }) {
@@ -59,7 +62,7 @@ function Stand({ go }: { go: React.ReactNode }) {
     <section className="stand" id="top" ref={ref}>
       <div className="stand-view">
         <div className="plate">
-          <Picture name="stand" alt="A white and green airliner parked on a wet stand at night" fetchPriority="high" />
+          <Picture name="stand" alt="An airliner parked on a wet stand at night" fetchPriority="high" />
           <div className="skin"><Picture name="stand-skin" alt="" fetchPriority="low" /></div>
           <i className="scan" aria-hidden="true" />
           <p className="valve"><b>Bleed air valve</b><span>SYN-4471-02</span></p>
@@ -232,11 +235,12 @@ function Limits() {
 /** The same aircraft, leaving. */
 function Away({ go }: { go: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
+  const theme = useTheme();
   useProgress(ref, 'entering');
   return (
     <section className="away" ref={ref}>
-      <img className="sky" src="/img/dawn.webp" alt="" loading="lazy" />
-      <img className="jet" src="/img/dawn-jet.webp" alt="The same airliner climbing away at dawn" loading="lazy" />
+      <img className="sky" src={picture('dawn', theme)} alt="" loading="lazy" />
+      <img className="jet" src={picture('dawn-jet', theme)} alt="The same airliner climbing away at dawn" loading="lazy" />
       <div>
         <h2>Then it flies.</h2>
         <p>Open the report from Dallas and take N0472R through all nine steps yourself. If something was wrong, go back and correct it. The other steps follow.</p>

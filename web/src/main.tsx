@@ -6,6 +6,7 @@ import '@fontsource-variable/mona-sans/wdth.css';
 import './styles.css';
 import './workspace.css';
 import { ApiError, HubContext, api, settled, type State } from './api';
+import { applyTheme } from './theme';
 import { Loading } from './ui';
 import { Landing } from './landing/Landing';
 import { Login } from './pages/Login';
@@ -121,6 +122,7 @@ const wasIn = {
   },
 };
 
+applyTheme();
 createRoot(document.getElementById('root')!).render(
   <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
 );

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUND, buildAircraft } from './aircraft';
+import { GROUND, NAVY, buildAircraft, shade } from './aircraft';
 
 // The scene that the site's pictures are taken from: one aircraft on a wet stand at night, the same
 // aircraft seen through its skin, and the same aircraft leaving at dawn. See README.md.
@@ -32,17 +32,17 @@ function sky() {
         float h = max(d.y, 0.);
         vec3 sun = normalize(mix(vec3(-.55, .02, .84), vec3(-.9, .05, .35), dawn));
         float s = max(dot(normalize(d), sun), 0.);
-        vec3 night = mix(vec3(.010,.034,.024), vec3(.0015,.0078,.0055), pow(smoothstep(0., .5, h), .6));
+        vec3 night = mix(${NAVY ? 'vec3(.012,.026,.050)' : 'vec3(.010,.034,.024)'}, ${NAVY ? 'vec3(.002,.0052,.0115)' : 'vec3(.0015,.0078,.0055)'}, pow(smoothstep(0., .5, h), .6));
         night += vec3(.42,.21,.035) * pow(s, 10.) * exp(-h*13.) + vec3(.052,.036,.009) * exp(-h*20.);
-        vec3 day = mix(vec3(.98,.78,.42), vec3(.33,.52,.36), smoothstep(0., .34, h));
-        day = mix(day, vec3(.10,.27,.21), smoothstep(.22, .95, h));
+        vec3 day = mix(vec3(.98,.78,.42), ${NAVY ? 'vec3(.36,.47,.60)' : 'vec3(.33,.52,.36)'}, smoothstep(0., .34, h));
+        day = mix(day, ${NAVY ? 'vec3(.09,.17,.30)' : 'vec3(.10,.27,.21)'}, smoothstep(.22, .95, h));
         day += vec3(1.,.66,.22) * pow(s, 22.) * .9 + vec3(1.2,1.,.7) * pow(s, 900.);
         vec2 q = d.xz / (abs(d.y) + .16);
         float c = smoothstep(.46, .82, fbm(q*1.05 + 3.)) * smoothstep(.0, .10, abs(d.y));
         day = mix(day, vec3(1.,.90,.70) * (.72 + .5*pow(s, 3.)), c * .62);
-        night = mix(night, night*1.5 + vec3(.001,.004,.003), c * .7);
+        night = mix(night, night*1.5 + ${NAVY ? 'vec3(.001,.002,.005)' : 'vec3(.001,.004,.003)'}, c * .7);
         // Below the horizon there is haze, so that the aircraft never meets a hard edge.
-        if (d.y < 0.) { day = mix(vec3(.98,.80,.48), vec3(.20,.38,.29), smoothstep(0., .5, -d.y));
+        if (d.y < 0.) { day = mix(vec3(.98,.80,.48), ${NAVY ? 'vec3(.22,.32,.45)' : 'vec3(.20,.38,.29)'}, smoothstep(0., .5, -d.y));
           float k = smoothstep(.36,.78,fbm(q*1.6)); day = mix(day, vec3(1.,.90,.72), k*.7*smoothstep(0.,.06,-d.y)); }
         vec3 col = mix(night, day, dawn);
         col += (hash(gl_FragCoord.xy) - .5) / 160.;
@@ -57,12 +57,12 @@ function sky() {
 function surroundings(renderer: THREE.WebGLRenderer, day: boolean) {
   const s = new THREE.Scene();
   const panel = (color: string, power: number, w: number, h: number, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(shade(color)).multiplyScalar(power), side: THREE.DoubleSide }));
     m.position.set(x, y, z);
     m.lookAt(0, 0, 0);
     s.add(m);
   };
-  s.background = new THREE.Color(day ? '#7d9a85' : '#07140f');
+  s.background = new THREE.Color(shade(day ? '#7d9a85' : '#07140f'));
   if (day) {
     panel('#ffe2a8', 5, 60, 14, -40, 3, 14);
     panel('#eef4ea', 1.5, 80, 60, 0, 45, 0);
@@ -132,13 +132,13 @@ export function createStage(el: HTMLCanvasElement): Stage {
   wet.wrapS = wet.wrapT = THREE.RepeatWrapping;
   wet.repeat.set(7, 7);
   wet.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ color: '#12271f', roughness: 0.42, metalness: 0.15, alphaMap: wet, transparent: true, opacity: 1, envMapIntensity: 0.5 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ color: shade('#12271f'), roughness: 0.42, metalness: 0.15, alphaMap: wet, transparent: true, opacity: 1, envMapIntensity: 0.5 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = GROUND;
   floor.receiveShadow = true;
   floor.renderOrder = 1;
   stand.add(floor);
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshBasicMaterial({ color: '#071610' }));
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshBasicMaterial({ color: shade('#071610') }));
   under.rotation.x = -Math.PI / 2;
   under.position.y = GROUND - 13;
   stand.add(under);
@@ -168,7 +168,7 @@ export function createStage(el: HTMLCanvasElement): Stage {
 
   // The airport behind: buildings, their windows and edge lights
   const box = (w: number, h: number, d: number, x: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: '#0a1a14', roughness: 0.8 }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: shade('#0a1a14'), roughness: 0.8 }));
     m.position.set(x, GROUND + h / 2, z);
     stand.add(m);
   };
@@ -200,9 +200,9 @@ export function createStage(el: HTMLCanvasElement): Stage {
 
   const sun = new THREE.DirectionalLight('#ffd48a', 0);
   sun.position.set(-60, 14, 26);
-  const fill = new THREE.HemisphereLight('#cfe6d8', '#6b5a30', 0);
+  const fill = new THREE.HemisphereLight(shade('#cfe6d8'), '#6b5a30', 0);
   scene.add(sun, fill);
-  const fog = new THREE.FogExp2('#0b2018', phone() ? 0.0046 : 0.0062);
+  const fog = new THREE.FogExp2(shade('#0b2018'), phone() ? 0.0046 : 0.0062);
   scene.fog = fog;
 
   // ---- What each part of the page shows

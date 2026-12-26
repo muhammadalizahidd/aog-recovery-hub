@@ -22,6 +22,8 @@ Run `npx vite --port 5199` in `web/`, then open `http://localhost:5199/art/index
 | `dawn.webp` | `w=1800&h=1125&passes=8&leave=1&show=back&quality=.95` |
 | `dawn-jet.webp` | `w=1800&h=1125&passes=10&leave=1&show=jet&quality=.84` |
 
+The second theme has its own set in `public/img/navy`. Add `&theme=navy` to the same settings.
+
 If a graphics driver stalls, start Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader`. Each picture then takes up to a minute. Make them one at a time.
 
 To look at the aircraft from another side, add `cam=` with the eye, the target and the lens, for example `cam=6,0,-45,8,0,0,17`.
