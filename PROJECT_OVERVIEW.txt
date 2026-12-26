@@ -57,6 +57,10 @@ once. If other steps depend on it, the app says what will happen before it
 saves, and marks those steps "Check again". For example, a new quantity asks
 the suppliers again. The old value stays in the history.
 
+What was added by hand can be changed and removed again: parts, tasks,
+uploads, message drafts, reports, suppliers and accounts. An incident opened
+by mistake is cancelled first, and can then be deleted.
+
 Only the duty manager or desk lead can cancel a placed order or reopen a
 closed incident.
 
@@ -65,12 +69,16 @@ THE SCREENS
 
 Front page    What the app does, for visitors who have not signed in
 Sign in       Choose an account
+Dashboard     Key figures, a link to the aircraft, then the other figures:
+              where the time goes, overdue tasks, suppliers and history
 Aircraft      Every grounded aircraft with its next step, and new reports
 One incident  The nine steps, with facts, messages, tasks and history beside
               them, and a PDF report
 Parts         Every part needed and how far along it is
-Summary       Average time on the ground, overdue tasks, past incidents
-Help          The people, the steps, and who can do what
+Setup         The suppliers and the people who can sign in
+Help          The pages, the people, the steps, and who can do what
+
+A small "i" beside each title explains what that page or step is for.
 
 
 WHAT IS REAL AND WHAT IS NOT
@@ -80,7 +88,7 @@ Working:     All nine steps, corrections, scoring, approval checks, role
 Sample:      The 14 suppliers and their replies, which vary each time, and
              their certificates. No email leaves the app.
 Not built:   Real email, supplier or courier connections, purchase orders,
-             payments, user management, customer login and a mobile app.
+             payments, customer login and a mobile app.
 
 
 CURRENT SETUP

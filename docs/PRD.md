@@ -45,7 +45,7 @@ AI reads the messages, points out what is missing and drafts updates. People mak
 | AOG coordinator | Opens the incident, sends quote requests, tracks progress, prepares updates | Assumed |
 | Maintenance reviewer | Confirms the part number, reviews supplier documents, confirms work is finished | Assumed |
 | Duty manager | Approves the supplier option, delivery ETA and customer updates | Assumed |
-| Management viewer | Reads the summary and history; cannot edit | Assumed |
+| Management viewer | Reads the dashboard and history; cannot edit | Assumed |
 
 The aircraft's customer or operator receives updates but does not log in. A customer login is a possible later phase.
 
@@ -59,11 +59,14 @@ Three suppliers always give the same reply, so that the rules can be checked. Ta
 
 A front page and a sign-in page, both with the synthetic-data notice, come first.
 
+- **Dashboard:** key figures first, then a clear link to the Aircraft page, then the other figures: where the time goes, time on ground by recovery, open incidents by step, whose turn it is, overdue tasks, parts on order, repeat groundings, supplier record and searchable history.
 - **Aircraft:** open incidents with time on ground, current step and who is next, a My work filter, and reports received from the stations.
 - **Incident:** nine steps on one screen, each with one main button that saves and opens the next. The incident file (facts, messages, tasks, history, PDF report) stays beside the work.
 - **Parts:** every part needed and how far along it is.
-- **Summary:** average time on ground, overdue tasks and searchable closed incidents.
-- **Help:** the people, the steps, and who can do what.
+- **Setup:** suppliers, accounts, and who changed them.
+- **Help:** the pages, the people, the steps, and who can do what.
+
+Every page and step has a small info mark beside its title that says what it is for.
 
 ## 6. Functional requirements
 
@@ -83,7 +86,7 @@ A front page and a sign-in page, both with the synthetic-data notice, come first
 | F10 | Assign actions with an owner and due time; flag and escalate overdue ones | Must | Brief |
 | F11 | Draft, approve and send customer updates (simulated) | Must | Brief |
 | F12 | Close an incident only after the closing checks in section 7 pass | Must | Assumed |
-| F13 | Show the management summary and incident history | Must | Brief |
+| F13 | Show a dashboard with key figures, and the incident history | Must | Brief |
 | F14 | Record every change in an audit log that the app cannot edit | Must | Brief |
 | F15 | Removed on 26 December 2026. It was the simulated timeline; the app now uses the real time | | |
 | F16 | Restrict actions by role, enforced on the server. Show each user what their role can do and who does the rest | Must | Assumed |
@@ -94,6 +97,9 @@ A front page and a sign-in page, both with the synthetic-data notice, come first
 | F21 | Record dispatch, arrival and delivery problems, and take back a wrong entry | Must | Assumed |
 | F22 | Reopen a closed incident with a reason | Should | Assumed |
 | F23 | Keep all data after a reload or restart, and refuse a change based on an old version | Must | Assumed |
+| F24 | Add, change and remove suppliers, accounts, station reports, parts, tasks, uploads and drafts, limited by role. Records with a history are kept | Must | Added |
+| F25 | Delete a cancelled incident. A line about it stays in the audit log | Should | Added |
+| F26 | Explain each page and step with an info mark | Must | Added |
 
 ## 7. Business rules
 

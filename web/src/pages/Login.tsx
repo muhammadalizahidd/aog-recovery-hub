@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { api, useBusy, type User } from '../api';
 import { ROLE_INFO } from '../../../shared/permissions.js';
 import { roleTitle } from '../format';
+import { Title } from '../InfoMark';
 import { Avatar, Brand, Field } from '../ui';
 
 export function Login({ onDone }: { onDone: () => Promise<void> }) {
@@ -19,7 +20,7 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
     setFailure('');
     try {
       await api('POST', path, body);
-      if (location.pathname === '/login') navigate('/', { replace: true });
+      if (location.pathname === '/login') navigate('/dashboard', { replace: true });
       await onDone();
     } catch (e) {
       setFailure((e as Error).message);
@@ -38,7 +39,7 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
       <img src="/img/gate.webp" alt="" />
       <Link to="/" className="brand"><Brand /></Link>
       <section>
-        <h1>Sign in</h1>
+        <Title about="login">Sign in</Title>
         <p className="quiet">{options?.quick ? 'Choose an account. The desk lead can do every step.' : 'Use the account that your team gave you.'}</p>
         {error && <p className="notice" role="alert">{error}</p>}
         {!options && !error && <p className="quiet loading" role="status">Starting. The first time takes a few seconds</p>}
@@ -46,10 +47,10 @@ export function Login({ onDone }: { onDone: () => Promise<void> }) {
           <>
             <ul className="roles">
               {options.accounts.map((a) => (
-                <li key={a.role}>
-                  <button type="button" disabled={busy} onClick={() => enter('/auth/quick', { role: a.role })}>
+                <li key={a.email}>
+                  <button type="button" disabled={busy} onClick={() => enter('/auth/quick', { email: a.email })}>
                     <Avatar name={a.name} />
-                    <span><b>{roleTitle(a.role)}</b><small>{ROLE_INFO[a.role].job}</small></span>
+                    <span><b>{roleTitle(a.role)}</b><small>{a.name}. {ROLE_INFO[a.role].job}</small></span>
                   </button>
                 </li>
               ))}

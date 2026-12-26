@@ -1,22 +1,11 @@
-import crypto from 'node:crypto';
-import { promisify } from 'node:util';
 import { insert } from './db.js';
 import { config } from './config.js';
 import { DEFAULT_WEIGHTS, rankQuotes } from '../../shared/rules.js';
 import { SUPPLIERS, dice, incomingReports } from './samples.js';
 import { addMin } from './util.js';
+import { hashPassword } from './password.js';
 import * as s from './services.js';
 import * as ai from './ai.js';
-
-const scrypt = promisify(crypto.scrypt);
-export async function hashPassword(password) {
-  const salt = crypto.randomBytes(16);
-  return `${salt.toString('hex')}:${(await scrypt(password, salt, 64)).toString('hex')}`;
-}
-export async function checkPassword(password, stored) {
-  const [salt, hash] = stored.split(':').map((h) => Buffer.from(h, 'hex'));
-  return crypto.timingSafeEqual(hash, await scrypt(password, salt, 64));
-}
 
 export const USERS = [
   { email: 'lead@redbud.example', name: 'Morgan Reyes', role: 'lead' },
@@ -27,17 +16,20 @@ export const USERS = [
 ];
 const [, COORD, REVIEWER, MANAGER] = USERS;
 
-/** First start: create the accounts and the sample data. */
+/** First start: create the accounts and the sample data. Later starts leave everything as the users left it. */
 export async function ensureSeeded(db) {
+  const [ready] = await db.query(`select 1 from aog.settings where key = 'seeded'`);
+  if (ready) return;
   const known = new Set((await db.query('select email from aog.users')).map((u) => u.email));
   const missing = USERS.filter((u) => !known.has(u.email));
   if (missing.length) {
     const users = await Promise.all(missing.map(async (u) => ({ ...u, password_hash: await hashPassword(config.firstPassword) })));
     await db.tx((q) => insert(q, 'users', users));
   }
-  // The suppliers go in with the sample data, all in one transaction.
+  // Data from before this marker existed is complete when it holds all the suppliers.
   const [{ n }] = await db.query('select count(*)::int as n from aog.suppliers');
   if (n < SUPPLIERS.length) await restoreSample(db);
+  else await insert(db.query, 'settings', { key: 'seeded', value: true });
 }
 
 const DATA_TABLES = ['reports', 'ai_outputs', 'stakeholder_updates', 'eta_changes', 'actions', 'approvals', 'documents',
@@ -48,7 +40,9 @@ export const restoreSample = (db) => db.tx(async (q) => {
   await q('insert into aog.desk_state (id) values (1) on conflict (id) do update set rev = aog.desk_state.rev + 1');
   await q(`truncate ${DATA_TABLES.map((t) => `aog.${t}`).join(', ')} restart identity cascade`);
   await insert(q, 'suppliers', SUPPLIERS);
-  await insert(q, 'settings', [{ key: 'weights', value: DEFAULT_WEIGHTS }, { key: 'second_person', value: false }]);
+  // The samples bring their own ids, so new suppliers must start after them.
+  await q(`select setval(pg_get_serial_sequence('aog.suppliers', 'id'), (select max(id) from aog.suppliers))`);
+  await insert(q, 'settings', [{ key: 'weights', value: DEFAULT_WEIGHTS }, { key: 'second_person', value: false }, { key: 'seeded', value: true }]);
 
   // The samples go through the same services as real work, so they are complete and consistent.
   const now = new Date();

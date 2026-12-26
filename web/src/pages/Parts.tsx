@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useData } from '../api';
 import { useNow } from '../File';
 import { when } from '../format';
+import { Title } from '../InfoMark';
 import { Band, Loading, Urgency } from '../ui';
 
 const COLUMNS: [string, string[], string][] = [
@@ -15,8 +16,8 @@ export function Parts() {
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <Band><h1>Parts we need</h1>
-      <p className="lead">Each card is one part for one grounded aircraft. It moves from stage to stage as the team works. Select a card to continue with it.</p></Band>
+      <Band><Title about="parts">Parts we need</Title>
+      <p className="lead">Each card is one part for one grounded aircraft. It moves from stage to stage as the team works. Select a card to continue with it, or to change the part.</p></Band>
       <div className="scroll">
         <div className="lanes">
           {COLUMNS.map(([label, keys, step]) => {

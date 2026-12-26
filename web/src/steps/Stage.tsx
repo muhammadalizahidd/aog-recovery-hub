@@ -5,6 +5,8 @@ import { api, useBusy, useData, useHub, type Role } from '../api';
 import { FLOW, STEP_KEYS } from '../../../shared/flow.js';
 import { can, rolesOf } from '../../../shared/permissions.js';
 import { clock, roleName } from '../format';
+import type { About } from '../about';
+import { InfoMark } from '../InfoMark';
 import { Dialog, Do, type Permission } from '../ui';
 
 export type Problem = { field?: string; text: string };
@@ -99,7 +101,7 @@ export function Stage({ step, d, title, lead, main, more, dirty, children }: Pro
     <section className="stage" ref={box} onKeyDown={enter} aria-labelledby="stage-title">
       <div className="stage-body">
         <header>
-          <h2 id="stage-title" ref={head} tabIndex={-1}>{title ?? info.task}</h2>
+          <div className="titled"><h2 id="stage-title" ref={head} tabIndex={-1}>{title ?? info.task}</h2><InfoMark of={step as About} name="this step" /></div>
           <p className="quiet">{lead ?? info.why}</p>
         </header>
         {mine?.reason && <p className="again"><b>Needs attention.</b> {mine.reason}</p>}
@@ -154,7 +156,7 @@ export function usePart(d: any, open: (p: any) => boolean) {
       {d.parts.map((p: any) => <button type="button" key={p.id} aria-pressed={p.id === part.id} onClick={() => setPicked(p.id)}><b>{p.part_number}</b>{open(p) ? 'To do' : 'Done'}</button>)}
     </div>
   );
-  return { part, tabs, release: () => setPicked(undefined) };
+  return { part, tabs, release: () => setPicked(undefined), stayOn: setPicked };
 }
 
 /** Adds the version that the user was looking at, so that nobody overwrites newer changes by accident. */

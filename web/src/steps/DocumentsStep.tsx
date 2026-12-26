@@ -4,6 +4,7 @@ import { api, useHub } from '../api';
 import { DOCS, NOT_REVIEWED } from '../../../shared/rules.js';
 import { isOrdered, liveRequests, openQuotes } from '../../../shared/flow.js';
 import { can } from '../../../shared/permissions.js';
+import { Confirm } from '../FormDialog';
 import { Dialog, Do, Field } from '../ui';
 import { ReasonDialog } from './ReportStep';
 import { Stage, at, usePart } from './Stage';
@@ -23,6 +24,7 @@ export function DocumentsStep({ d }: { d: any }) {
   const [picked, setPicked] = useState<number[]>();
   const [upload, setUpload] = useState<any>();
   const [reject, setReject] = useState<any>();
+  const [drop, setDrop] = useState<any>();
   const todo = rows.filter((r: any) => !r.quote.docs_reviewed_at);
   const chosen = (picked ?? todo.filter(ready).map((r: any) => r.id)).filter((id: number) => todo.some((r: any) => r.id === id));
   const over = ['closed', 'cancelled'].includes(d.incident.status) || part.status === 'received';
@@ -31,6 +33,7 @@ export function DocumentsStep({ d }: { d: any }) {
   const passed = rows.some((r: any) => !r.quote.blocks.length);
   const askFor = (list: any[]) => run(async () => { for (const r of list) await api('POST', `/requests/${r.id}/ask-documents`); return {}; }, 'The documents have arrived');
   const idle = passed && !chosen.length && !(flagged && isOrdered(part) && todo.length);
+  const bin = (x: any, r: any) => can(role, 'addDocument') && !over && <button type="button" className="link small" aria-label={`Delete ${x.filename} from ${r.supplier}`} onClick={() => setDrop(x)}>Delete</button>;
   const none = !passed && !todo.some(ready);
 
   return (
@@ -59,10 +62,10 @@ export function DocumentsStep({ d }: { d: any }) {
                 {part.required_docs.map((k: DocKey) => {
                   const file = r.documents.findLast((x: any) => x.kind === k && !x.rejected_reason);
                   const bad = r.documents.findLast((x: any) => x.kind === k && x.rejected_reason);
-                  if (!file) return <span key={k} className="late" title={bad?.rejected_reason}><FileWarning aria-hidden="true" />{DOCS[k]} {bad ? 'rejected' : 'missing'}</span>;
-                  return <span key={k}><a href={`/api/documents/${file.id}`} target="_blank" rel="noreferrer">{DOCS[k]}</a>{may && <button type="button" className="link small" aria-label={`Reject the ${DOCS[k].toLowerCase()} from ${r.supplier}`} onClick={() => setReject({ ...file, supplier: r.supplier })}>Reject</button>}</span>;
+                  if (!file) return <span key={k} className="late" title={bad?.rejected_reason}><FileWarning aria-hidden="true" />{DOCS[k]} {bad ? 'rejected' : 'missing'}{bad && may && <Do kind="link small" aria-label={`Take back the rejection of the ${DOCS[k].toLowerCase()} from ${r.supplier}`} work={() => run(() => api('POST', `/documents/${bad.id}/restore`), 'Rejection taken back')}>Take back</Do>}{bad?.uploaded && bin(bad, r)}</span>;
+                  return <span key={k}><a href={`/api/documents/${file.id}`} target="_blank" rel="noreferrer">{DOCS[k]}</a>{may && <button type="button" className="link small" aria-label={`Reject the ${DOCS[k].toLowerCase()} from ${r.supplier}`} onClick={() => setReject({ ...file, supplier: r.supplier })}>Reject</button>}{file.uploaded && bin(file, r)}</span>;
                 })}
-                {r.documents.filter((x: any) => x.kind === 'other').map((x: any) => <span key={x.id}><a href={`/api/documents/${x.id}`} target="_blank" rel="noreferrer">{x.filename}</a></span>)}
+                {r.documents.filter((x: any) => x.kind === 'other').map((x: any) => <span key={x.id}><a href={`/api/documents/${x.id}`} target="_blank" rel="noreferrer">{x.filename}</a>{x.uploaded && bin(x, r)}</span>)}
               </div>
               <div className="papers-acts">
                 {lacking.includes(r) && can(role, 'requestDocs') && !over && <Do work={() => askFor([r])}>Ask for it</Do>}
@@ -73,6 +76,7 @@ export function DocumentsStep({ d }: { d: any }) {
         })}
       </ul>
       {upload && <Upload request={upload} onClose={() => setUpload(undefined)} />}
+      {drop && <Confirm title="Delete this file" text={`${drop.filename} is deleted for good. If it was needed, the supplier has to be reviewed again.`} label="Delete file" done="File deleted" onClose={() => setDrop(undefined)} work={() => api('DELETE', `/documents/${drop.id}`)} />}
       {reject && <ReasonDialog title={`Reject the ${DOCS[reject.kind as DocKey].toLowerCase()}`} text={`${reject.supplier} will count as missing this document until a new one arrives.`} label="Reject the document" danger path={`/documents/${reject.id}/reject`} done="Document rejected" onClose={() => setReject(undefined)} />}
     </Stage>
   );

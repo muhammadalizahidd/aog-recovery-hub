@@ -98,6 +98,12 @@ Controls have 10px corners and sheets 16px. The brand mark is two gold stripes, 
 - **Person tag:** initials, name and role. Yours is gold.
 - **Aircraft pictures:** rendered from our own model. See `art/README.md`.
 
+### Dashboard
+Key figures sit in one white strip that overlaps the dark top. A solid green panel with the gold button to the Aircraft page follows directly below. All other figures come after it. Bars are green, 8px or thinner, with the number beside them. Gold marks only the slowest stage. Red is only for overdue and critical.
+
+### Info mark
+A 24px "i" to the right of each page and step title. It opens a white window of up to 320px with one or two short paragraphs. Texts live in `web/src/about.ts`.
+
 ## Do's and Don'ts
 
 ### Do:

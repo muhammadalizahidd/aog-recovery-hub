@@ -4,6 +4,7 @@ import { api, useHub } from '../api';
 import { can } from '../../../shared/permissions.js';
 import { hours, ms, when } from '../format';
 import { Tasks } from '../File';
+import { Confirm } from '../FormDialog';
 import { ReasonDialog } from './ReportStep';
 import { Stage, at } from './Stage';
 import { Editor, SentList, useDraft } from './UpdateStep';
@@ -14,6 +15,7 @@ export function CloseStep({ d }: { d: any }) {
   const navigate = useNavigate();
   const i = d.incident;
   const [open, setOpen] = useState(false);
+  const [drop, setDrop] = useState(false);
   const u = useDraft(d, true);
   const role = state.user.role;
   const over = ['closed', 'cancelled'].includes(i.status);
@@ -34,11 +36,12 @@ export function CloseStep({ d }: { d: any }) {
     return (
       <Stage step="close" d={d} title={i.status === 'closed' ? 'This incident is closed' : 'This incident was cancelled'}
         lead={i.status === 'closed' ? `${i.registration} was on the ground for ${hours((ms(end) - ms(i.grounded_at)) / 60000)}. Closed at ${when(i.closed_at, d.now)}.` : i.cancel_reason}
-        more={<>{can(role, 'reopenIncident') && <button type="button" onClick={() => setOpen(true)}>Reopen</button>}
+        more={<>{i.status === 'cancelled' && can(role, 'deleteIncident') && <button type="button" className="plain" onClick={() => setDrop(true)}>Delete</button>}{can(role, 'reopenIncident') && <button type="button" onClick={() => setOpen(true)}>Reopen</button>}
           <a className="button" href={`/api/incidents/${i.id}/report.pdf`} target="_blank" rel="noreferrer">PDF report</a>
           <button type="button" className="solid" onClick={() => navigate('/')}>All aircraft</button></>}>
         <dl className="facts"><dt>Release reference</dt><dd>{i.release_ref ?? 'Not recorded'}</dd><dt>Supplier</dt><dd>{d.requests.filter((r: any) => r.quote?.status === 'approved').map((r: any) => r.supplier).join(', ') || 'None'}</dd></dl>
         {sent.length > 0 && <div className="sent"><h3>Final customer update</h3><SentList d={d} list={sent} /></div>}
+        {drop && <Confirm title={`Delete ${i.ref}`} text="The incident, its messages and its documents are deleted for good. A line about it stays under Setup. To keep it on record, leave it cancelled." label="Delete incident" done="Incident deleted" onClose={() => setDrop(false)} work={async () => { await api('DELETE', `/incidents/${i.id}`); navigate('/dashboard'); }} />}
         {open && <ReasonDialog title="Reopen this incident" text="The incident returns to the open list, and its steps can be corrected again." label="Reopen incident" path={`/incidents/${i.id}/reopen`} done="Incident reopened" onClose={() => setOpen(false)} />}
       </Stage>
     );

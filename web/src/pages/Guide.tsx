@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { ABOUT, type About } from '../about';
 import { ROLES } from '../../../shared/rules.js';
 import { PERMISSIONS, ROLE_INFO, can } from '../../../shared/permissions.js';
 import { useHub, type Role } from '../api';
 import { roleTitle } from '../format';
+import { Title } from '../InfoMark';
 import { FLOW } from '../../../shared/flow.js';
 import { Band, RoleBadge, Tick } from '../ui';
 
@@ -15,6 +17,8 @@ const WHERE = {
   browser: 'Everything is saved in this browser. Another browser or computer has its own copy.', memory: 'Changes last until the app is stopped.',
 };
 
+const PAGES: [string, string, About][] = [['/dashboard', 'Dashboard', 'dashboard'], ['/', 'Aircraft', 'aircraft'], ['/parts', 'Parts', 'parts'], ['/setup', 'Setup', 'setup']];
+
 export function Guide() {
   const { state } = useHub();
   const { hash } = useLocation();
@@ -25,8 +29,16 @@ export function Guide() {
   }, [hash]);
   return (
     <div className="guide">
-      <Band><h1>Help</h1>
+      <Band><Title about="help">Help</Title>
       <p className="lead">AOG means "aircraft on ground": it has a fault and cannot fly until it is fixed. This app takes one aircraft from the first report to flying again. Work through the nine steps with the button at the bottom right. Each step belongs to one role, and the app always names the person whose turn it is.</p></Band>
+
+      <section>
+        <h2>The pages</h2>
+        <ul className="answers">
+          {PAGES.map(([to, name, about]) => <li key={to}><Link to={to}><b>{name}</b></Link><br />{ABOUT[about].join(' ')}</li>)}
+        </ul>
+        <p className="quiet">The small “i” beside each title gives the same explanation on the page itself.</p>
+      </section>
 
       <section>
         <h2>The people</h2>
@@ -82,6 +94,8 @@ export function Guide() {
           <li><b>Open the step and change the value.</b> Every finished step can be opened from the bar at the top. If the change affects other steps, the app says what will follow before it saves.</li>
           <li><b>Steps marked “Check again” need another look.</b> They rested on the old value. The reason is written in the step, and the main button leads you through only those steps.</li>
           <li><b>An order is never cancelled by accident.</b> The duty manager has to confirm it.</li>
+          <li><b>What you added can be removed.</b> Parts, tasks, uploads, drafts, reports and suppliers each have their own button. A rejection can be taken back.</li>
+          <li><b>An incident opened by mistake</b> is cancelled first. The duty manager can then delete it for good.</li>
           <li><b>A closed incident is read-only.</b> The duty manager can reopen it with a reason. The history keeps old and new values, who changed them and when.</li>
         </ul>
       </section>

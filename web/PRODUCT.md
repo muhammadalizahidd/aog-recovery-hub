@@ -21,6 +21,7 @@ Technician notes, supplier emails, release certificates, courier notices, a shar
 
 ## Capabilities and Constraints
 - Report intake from a pasted note, urgency rules, part confirmation, quote requests, reply reading, supplier scoring with adjustable weights, document review, approval with a reason, delivery tracking and delays, customer updates, release record, closing checks, PDF report, history.
+- A dashboard that leads to the aircraft, a setup page for suppliers and accounts, and an info mark on every page and step.
 - Nine steps on one screen with one main button. Any step can be corrected, and dependent steps are marked to check again. Real time, saved data. No tour, no simulated clock, no autofill.
 - React, plain CSS, Node, PostgreSQL. A static Netlify build runs the server in the page.
 - Accounts change only through a dropdown in the header, never by themselves. Each task shows who does it.

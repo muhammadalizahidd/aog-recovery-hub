@@ -7,7 +7,9 @@ import { ROOT, config } from './config.js';
 import { Fail } from './util.js';
 import * as s from './services.js';
 import * as ai from './ai.js';
-import { checkPassword, restoreSample } from './seed.js';
+import * as desk from './desk.js';
+import { checkPassword } from './password.js';
+import { restoreSample } from './seed.js';
 import { incidentReport, sampleDocument } from './pdf.js';
 
 const COOKIE = 'aog_session';
@@ -25,6 +27,7 @@ const urgency = z.enum(['critical', 'high', 'standard']);
 const doc = z.enum(['release', 'trace', 'conformance']);
 const condition = z.enum(['New', 'Overhauled', 'Serviceable']);
 const cancel_order = z.boolean().optional();
+const password = z.string().min(10, 'Use at least 10 characters for the password').max(200);
 const passengers = z.number().int().min(0).max(1000).nullish().transform((v) => v ?? null);
 
 const Shapes = {
@@ -40,6 +43,9 @@ const Shapes = {
     part_number: partNumber, price: z.number().positive().max(20_000_000), lead_hours: z.number().positive().max(2000), condition, location: text(80),
     shipping_risk: z.enum(['low', 'medium', 'high']), shipping_note: optional(300), valid_hours: z.number().positive().max(2000).nullish(),
   }),
+  supplier: z.object({ name: text(80), city: text(80), email: z.email('Enter a valid email address').max(120).toLowerCase().regex(/\.example$/, 'Sample suppliers use addresses that end in .example, so they cannot reach a real company') }),
+  user: z.object({ name: text(80), email: z.email('Enter a valid email address').max(120).toLowerCase(), role: z.enum(['lead', 'coordinator', 'reviewer', 'manager', 'viewer']) }),
+  report: z.object({ sender: text(120), station: text(80), subject: text(160), body: text(8000) }),
   weights: z.object({ time: z.number().int().min(0).max(100), documents: z.number().int().min(0).max(100), shipping: z.number().int().min(0).max(100), price: z.number().int().min(0).max(100) })
     .refine((w) => Object.values(w).reduce((a, b) => a + b, 0) === 100, 'Weights must add up to 100'),
 };
@@ -98,7 +104,8 @@ export function createApp(db) {
   });
   api.post('/auth/quick', async (req, res) => {
     if (!config.quickSignIn) throw new Fail(404, 'Not found');
-    const [user] = await db.query('select * from aog.users where role = $1 order by id limit 1', [z.object({ role: text() }).parse(req.body).role]);
+    const { email, role } = z.object({ email: text().optional(), role: text().optional() }).parse(req.body);
+    const [user] = await db.query('select * from aog.users where email = $1 or ($1::text is null and role = $2) order by id limit 1', [email ?? null, role ?? null]);
     if (!user) throw new Fail(404, 'No such account');
     await startSession(req, res, user);
   });
@@ -139,14 +146,18 @@ export function createApp(db) {
     const [state] = await db.query('select rev from aog.desk_state where id = 1');
     const people = await db.query('select role, name from aog.users order by id desc');
     const team = Object.fromEntries(people.map((p) => [p.role, p.name]));
+    // A role without an account of its own is covered by a desk lead.
+    for (const r of ['coordinator', 'reviewer', 'manager']) team[r] ??= team.lead ?? 'Nobody yet';
     const { weights, second_person } = await s.getSettings(db.query);
     res.json({ ...state, user: req.user, team, quick: config.quickSignIn, storage: db.kind, ai: ai.aiStatus, weights, second_person });
   });
   api.get('/incidents', async (req, res) => res.json(await s.listIncidents(db.query)));
   api.get('/incidents/:id', async (req, res) => res.json(await s.getIncident(db.query, pid(req))));
-  api.get('/reports', async (req, res) => res.json(await s.listReports(db.query)));
+  api.get('/reports', async (req, res) => res.json(await desk.listReports(db.query, req.query.aside === '1')));
   api.get('/parts', async (req, res) => res.json(await s.listParts(db.query)));
-  api.get('/suppliers', async (req, res) => res.json(await db.query('select id, name, city from aog.suppliers order by id')));
+  api.get('/suppliers', async (req, res) => res.json(await desk.listSuppliers(db.query)));
+  api.get('/users', async (req, res) => res.json(await desk.listUsers(db.query)));
+  api.get('/history', async (req, res) => res.json(await desk.deskHistory(db.query)));
   api.get('/summary', async (req, res) => res.json(await s.getSummary(db.query)));
   api.get('/incidents/:id/report.pdf', async (req, res) => {
     const d = await s.getIncident(db.query, pid(req));
@@ -168,7 +179,26 @@ export function createApp(db) {
   api.patch('/incidents/:id', write(s.editIncident, (req) => ({ id: pid(req), changes: Shapes.changes.parse(req.body), ...confirmed(req) })));
   api.post('/incidents/:id/reopen', write(s.reopenIncident, because));
   api.post('/incidents/:id/undo-release', write(s.undoRelease, because));
-  api.post('/reports/:id/dismiss', write(s.dismissReport, justId));
+  api.delete('/incidents/:id', write(s.deleteIncident, justId));
+  api.post('/reports', write(desk.addReport, (req) => Shapes.report.parse(req.body)));
+  api.patch('/reports/:id', write(desk.editReport, (req) => ({ id: pid(req), ...Shapes.report.parse(req.body) })));
+  api.delete('/reports/:id', write(desk.deleteReport, justId));
+  api.post('/reports/:id/dismiss', write(desk.dismissReport, justId));
+  api.post('/reports/:id/restore', write(desk.restoreReport, justId));
+  api.post('/suppliers', write(desk.addSupplier, (req) => Shapes.supplier.parse(req.body)));
+  api.patch('/suppliers/:id', write(desk.editSupplier, (req) => ({ id: pid(req), ...Shapes.supplier.parse(req.body) })));
+  api.delete('/suppliers/:id', write(desk.removeSupplier, justId));
+  api.post('/suppliers/:id/restore', write(desk.restoreSupplier, justId));
+  api.post('/users', write(desk.addUser, (req) => Shapes.user.extend({ password }).parse(req.body)));
+  api.patch('/users/:id', write(desk.editUser, (req) => ({ id: pid(req), ...Shapes.user.extend({ password: password.optional() }).parse(req.body) })));
+  api.delete('/users/:id', write(desk.removeUser, justId));
+  api.post('/auth/password', async (req, res) => {
+    const v = z.object({ current: text(), password }).parse(req.body);
+    const [u] = await db.query('select password_hash from aog.users where id = $1', [req.user.id]);
+    if (!(await checkPassword(v.current, u.password_hash))) throw new Fail(400, 'The current password is not right');
+    await desk.changePassword(db, req.user, { password: v.password, keep: sha(sessionToken(req)) });
+    res.json({});
+  });
   api.post('/incidents/:id/cancel', write(s.cancelIncident, because));
   api.post('/incidents/:id/release', write(s.recordRelease, (req) => ({ id: pid(req), ...z.object({ reference: text(80), released_at: date.nullish() }).parse(req.body) })));
   api.post('/incidents/:id/close', write(s.closeIncident, justId));
@@ -188,6 +218,7 @@ export function createApp(db) {
   api.post('/parts/:id/receive', write(s.receivePart, justId));
   api.post('/parts/:id/withdraw', write(s.withdrawOrder, because));
   api.post('/requests/:id/quote', write(s.correctQuote, (req) => ({ request_id: pid(req), ...Shapes.quote.parse(req.body) })));
+  api.delete('/requests/:id', write(s.removeRequest, justId));
   api.post('/requests/:id/ask-documents', write(s.requestDocs, (req) => ({ request_id: pid(req) })));
   api.post('/requests/:id/documents', express.raw({ type: ['application/pdf', 'image/png', 'image/jpeg'], limit: '5mb' }), write(s.addDocument, (req) => {
     const q = z.object({ kind: z.enum(['release', 'trace', 'conformance', 'other']), filename: text(120) }).parse(req.query);
@@ -197,9 +228,16 @@ export function createApp(db) {
     return { request_id: pid(req), ...q, mime, content };
   }));
   api.post('/documents/:id/reject', write(s.rejectDocument, because));
+  api.post('/documents/:id/restore', write(s.restoreDocument, justId));
+  api.delete('/documents/:id', write(s.deleteDocument, justId));
   api.post('/quotes/:id/approve', write(s.approveQuote, because));
   api.post('/quotes/:id/reject', write(s.rejectQuote, because));
+  api.post('/quotes/:id/restore', write(s.restoreQuote, justId));
   api.post('/actions/:id/done', write(s.completeAction, justId));
+  api.post('/actions/:id/reopen', write(s.reopenAction, justId));
+  api.patch('/actions/:id', write(s.editAction, (req) => ({ id: pid(req), ...z.object({ title: text(), owner_role: z.enum(['coordinator', 'reviewer', 'manager']), due_at: date }).parse(req.body) })));
+  api.delete('/actions/:id', write(s.deleteAction, justId));
+  api.delete('/updates/:id', write(s.discardUpdate, justId));
   api.patch('/updates/:id', write(s.editUpdate, (req) => ({ id: pid(req), ...z.object({ subject: text(), lines: z.array(text(1000)).min(1).max(20) }).parse(req.body) })));
   api.post('/updates/:id/approve', write(s.approveUpdate, justId));
   api.put('/settings/weights', write(s.saveWeights, (req) => ({ weights: Shapes.weights.parse(req.body) })));

@@ -110,7 +110,7 @@ test('every permission in the table is enforced for every account', async () => 
   const [part, request, quote] = [d.parts[0].id, live(d)[0].id, quoted(d)[0].quote.id];
   // The target is wrong or the state refuses it, so an account that may do this gets something other than 403.
   const calls = {
-    createIncident: ['POST', '/reports/99999/dismiss'], editIncident: ['PATCH', `/incidents/${id}`, {}], closeIncident: ['POST', `/incidents/${id}/close`], cancelIncident: ['POST', '/incidents/99999/cancel', { reason: 'x' }],
+    createIncident: ['POST', '/reports/99999/dismiss'], editIncident: ['PATCH', `/incidents/${id}`, {}], closeIncident: ['POST', `/incidents/${id}/close`], cancelIncident: ['POST', '/incidents/99999/cancel', { reason: 'x' }], deleteIncident: ['DELETE', '/incidents/99999'], manageSuppliers: ['DELETE', '/suppliers/99999'], manageUsers: ['DELETE', '/users/99999'],
     reopenIncident: ['POST', `/incidents/${id}/reopen`, { reason: 'x' }], addPart: ['DELETE', '/parts/99999'], confirmPart: ['POST', '/parts/99999/confirm', { part_number: 'SYN-1000-01', description: 'x', quantity: 1 }],
     sendRequests: ['POST', '/parts/99999/requests', { supplier_ids: [1] }], confirmQuote: ['POST', '/parts/99999/accept-quotes'], requestDocs: ['POST', '/requests/99999/ask-documents'], reviewDocs: ['POST', '/documents/99999/reject', { reason: 'x' }],
     decideQuote: ['POST', '/quotes/99999/approve', { reason: 'x' }], withdrawOrder: ['POST', `/parts/${part}/withdraw`, { reason: 'x' }], manageDesk: ['PUT', '/settings/second-person', { on: false }],

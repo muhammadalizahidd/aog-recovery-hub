@@ -31,6 +31,7 @@ export function DecisionStep({ d }: { d: any }) {
   const good = ranked.filter((q) => !q.blocks.length || q === mine);
   const held = ranked.filter((q) => q.blocks.length);
   const ordered = isOrdered(part);
+  const refused = liveRequests(d, part).filter((r: any) => r.quote?.status === 'rejected');
   const pick = ranked.find((q) => q.id === (mine?.quote.id ?? picked)) ?? good[0];
   const shown = all || good.length <= 5 ? good : good.filter((q, n) => n < 4 || q === pick);
   const list = useSlide<HTMLUListElement>(shown.map((q) => q.id).join());
@@ -87,6 +88,9 @@ export function DecisionStep({ d }: { d: any }) {
       {good.length > 5 && <button type="button" onClick={() => setAll(!all)}>{all ? 'Show the best options only' : `Show all ${good.length} options`}</button>}
       {decides && (!ordered || again) && pick && <Field label="Reason, kept in the history"><textarea rows={2} maxLength={500} name="reason" value={reason} onChange={(e) => f.change({ reason: e.target.value })} /></Field>}
       {held.length > 0 && !ordered && <details open={!good.length}><summary>{held.length} cannot be approved</summary><ul className="choices">{held.map(row)}</ul></details>}
+      {refused.length > 0 && !ordered && (
+        <details><summary>{refused.length} rejected</summary><ul className="lines">{refused.map((r: any) => <li key={r.id}><span><b>{r.supplier}</b><br /><small>{hours(r.quote.lead_minutes)}, {money(r.quote.price_cents)}</small></span>{decides && <Do aria-label={`Take back the rejection of ${r.supplier}`} work={() => run(() => api('POST', `/quotes/${r.quote.id}/restore`), 'Rejection taken back')}>Take back</Do>}</li>)}</ul></details>
+      )}
       {ranked.length > 1 && (
         <details><summary>How the score works</summary>
           <WeightPanel saved={d.weights} value={weights} onChange={setPreview} />

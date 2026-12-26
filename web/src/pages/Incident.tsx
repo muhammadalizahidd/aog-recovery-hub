@@ -6,6 +6,7 @@ import { STEP_KEYS } from '../../../shared/flow.js';
 import { can } from '../../../shared/permissions.js';
 import { ms, span, when } from '../format';
 import { GroundLine, type Mark } from '../GroundLine';
+import { Title } from '../InfoMark';
 import { IncidentFile, useNow } from '../File';
 import { StepBar } from '../StepBar';
 import { Band, Dialog, Loading, Locked, Urgency } from '../ui';
@@ -54,7 +55,7 @@ export function Incident() {
       <Band className="deep">
         <div className="title">
           <div>
-            <h1 className="reg">{i.registration}</h1>
+            <Title about="incident" className="reg">{i.registration}</Title>
             <p className="lead">{i.station}. {i.fault}.</p>
             <p className="quiet"><Urgency level={i.urgency} /> {i.next_flight ? `${i.next_flight}${i.next_flight_at ? ` at ${when(i.next_flight_at, now)}` : ''}` : 'No flight recorded'}{i.passengers != null ? `, ${i.passengers} passengers` : ''}</p>
           </div>
@@ -85,7 +86,7 @@ export function NewIncident() {
   const report = Number(params.get('report')) || undefined;
   return (
     <div className="incident">
-      <Band className="deep"><h1>Report a grounded aircraft</h1><p className="lead">{report ? 'The note has been read for you. Check the details, then open the incident.' : 'Paste the technician’s note, or fill in the form yourself.'}</p></Band>
+      <Band className="deep"><Title about="new">Report a grounded aircraft</Title><p className="lead">{report ? 'The note has been read for you. Check the details, then open the incident.' : 'Paste the technician’s note, or fill in the form yourself.'}</p></Band>
       <StepBar step="report" />
       <div className="workspace alone">{can(state.user.role, 'createIncident') ? <ReportStep key={report} reportId={report} /> : <section className="stage"><div className="stage-body"><Locked perm="createIncident" /><Link to="/">Back to all aircraft</Link></div></section>}</div>
     </div>

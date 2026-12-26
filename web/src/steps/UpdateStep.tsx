@@ -27,7 +27,7 @@ export function useDraft(d: any, final: boolean) {
 
 /** The message, ready to edit, with the records that each unchanged sentence rests on. */
 export function Editor({ d, draft, form }: { d: any; draft: any; form: Form<Draft> }) {
-  const { state } = useHub();
+  const { state, run } = useHub();
   const texts = linesOf(form.v.body);
   const cited = draft.lines.filter((l: any) => texts.includes(l.text) && l.refs.length);
   return (
@@ -38,6 +38,7 @@ export function Editor({ d, draft, form }: { d: any; draft: any; form: Form<Draf
       </fieldset>
       <p className="quiet">{KIND[draft.kind]} update <Mode mode={draft.ai_mode} /></p>
       {cited.length > 0 && <details><summary>Where these statements come from</summary><Sources d={d} lines={cited} /></details>}
+      {can(state.user.role, 'draftUpdate') && <Do kind="plain" work={() => run(async () => { await api('DELETE', `/updates/${draft.id}`); form.clear(); }, 'Draft discarded')}>Discard this draft</Do>}
       <p className="fine">Recorded as sent. Email is not connected, so nothing leaves this app.</p>
     </div>
   );

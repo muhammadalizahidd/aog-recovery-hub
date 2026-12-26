@@ -5,7 +5,9 @@ import { partImpact } from '../../../shared/impact.js';
 import { can } from '../../../shared/permissions.js';
 import { when } from '../format';
 import { useForm } from '../form';
-import { Do, Field } from '../ui';
+import { isOrdered } from '../../../shared/flow.js';
+import { Confirm } from '../FormDialog';
+import { Field } from '../ui';
 import { Stage, at, usePart } from './Stage';
 
 type DocKey = keyof typeof DOCS;
@@ -13,9 +15,10 @@ const BLANK = { part_number: '', description: '', quantity: '1', condition: 'Ove
 
 /** Step 2: the part that is needed, confirmed by a maintenance reviewer. */
 export function PartStep({ d }: { d: any }) {
-  const { state, run } = useHub();
+  const { state } = useHub();
   const i = d.incident;
   const [adding, setAdding] = useState(false);
+  const [drop, setDrop] = useState(false);
   const { part: found, tabs, release } = usePart(d, (p) => p.status === 'needed');
   const part = adding ? undefined : found;
   const f = useForm<typeof BLANK>(`${i.id}:part:${part?.id ?? 'new'}`, part ? {
@@ -68,7 +71,8 @@ export function PartStep({ d }: { d: any }) {
         </fieldset>
       </fieldset>
       {part?.confirmed_at && !f.dirty && <p className="quiet">Confirmed by {part.confirmed_by} at {when(part.confirmed_at, d.now)}.</p>}
-      {part && ['needed', 'confirmed'].includes(part.status) && d.parts.length > 1 && can(state.user.role, 'addPart') && <Do kind="plain" work={() => run(() => api('DELETE', `/parts/${part.id}`), 'Part removed')}>Remove this part</Do>}
+      {part && !isOrdered(part) && !sealed && d.parts.length > 1 && can(state.user.role, 'addPart') && <button type="button" className="plain" onClick={() => setDrop(true)}>Remove this part</button>}
+      {drop && part && <Confirm title={`Remove ${part.part_number}`} text={part.status === 'quoted' ? 'Its quotes are deleted with it. The messages stay in the incident file.' : 'The part is taken off this incident.'} label="Remove part" done="Part removed" onClose={() => setDrop(false)} work={async () => { await api('DELETE', `/parts/${part.id}`); f.clear(); release(); }} />}
     </Stage>
   );
 }

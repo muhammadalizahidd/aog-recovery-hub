@@ -2,7 +2,7 @@ import { localFetch } from '#backend';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 export type Role = 'lead' | 'coordinator' | 'reviewer' | 'manager' | 'viewer';
-export type User = { name: string; role: Role; email: string };
+export type User = { id: number; name: string; role: Role; email: string };
 export type Weights = { time: number; documents: number; shipping: number; price: number };
 export type State = {
   rev: number; user: User; team: Record<Role, string>; storage: 'memory' | 'file' | 'server' | 'browser'; ai: { live: boolean; model: string | null };
@@ -45,13 +45,21 @@ type Hub = {
   run: <T = any>(work: () => Promise<T>, done?: string) => Promise<T | undefined>;
   say: (text: string, bad?: boolean) => void;
   /** Resolves to false when the change failed. */
-  switchTo: (role: Role) => Promise<boolean>;
-  /** The account menu, where a user can pick any role. */
+  switchTo: (email: string) => Promise<boolean>;
+  /** The account menu, where a user can pick another account. */
   accountOpen: boolean;
   setAccountOpen: (open: boolean) => void;
 };
 export const HubContext = createContext<Hub>(null!);
 export const useHub = () => useContext(HubContext);
+
+let loading = 0;
+/** Resolves once the page holds what was just saved, so a quick next click never works with old data. */
+export async function settled() {
+  const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  await pause(30);
+  for (let n = 0; loading > 0 && n < 150; n++) await pause(20);
+}
 
 /** Load a path, and load it again whenever anything changes on the server. */
 export function useData<T = any>(path: string) {
@@ -60,10 +68,11 @@ export function useData<T = any>(path: string) {
   const [error, setError] = useState<ApiError>();
   useEffect(() => {
     let current = true;
+    loading++;
     api<T>('GET', path).then(
       (value) => current && (setData({ path, value }), setError(undefined)),
       (e) => current && setError(e),
-    );
+    ).finally(() => { loading--; });
     return () => {
       current = false;
     };

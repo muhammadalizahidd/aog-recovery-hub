@@ -5,6 +5,8 @@ import { useNow } from '../File';
 import { FLOW } from '../../../shared/flow.js';
 import { can, rolesOf } from '../../../shared/permissions.js';
 import { clock, ms, span, when } from '../format';
+import { Confirm, FormDialog } from '../FormDialog';
+import { Title } from '../InfoMark';
 import { GroundLine } from '../GroundLine';
 import { Band, Do, Guard, Loading, RoleBadge, Urgency } from '../ui';
 
@@ -64,7 +66,7 @@ export function Board() {
     <>
       <Band className={n ? 'deep' : ''}>
       <div className="head">
-        <h1>{COUNT[n] ?? n} aircraft on the ground</h1>
+        <Title about="aircraft">{COUNT[n] ?? n} aircraft on the ground</Title>
         <Guard perm="createIncident"><Link className="button gold" to="/new">Open an incident</Link></Guard>
       </div>
       {n > 0 && <p className="lead">The gold line is time already spent on the ground. Dashes are the time still expected. Select an aircraft to continue with its next step.</p>}
@@ -89,27 +91,53 @@ export function Board() {
           ))}
         </div>
       )}
-      {reports && reports.length > 0 && <Reports list={reports} now={now} />}
+      {reports && <Reports list={reports} now={now} />}
     </>
   );
 }
 
-/** Notes from the stations that nobody has opened yet. */
+/** Notes from the stations that nobody has opened yet, and the ones that were set aside. */
 function Reports({ list, now }: { list: any[]; now: string }) {
   const { state, run } = useHub();
+  const { data: aside } = useData<any[]>('/reports?aside=1');
+  const [ask, setAsk] = useState<{ kind: 'edit' | 'drop'; row?: any }>();
   const may = can(state.user.role, 'createIncident');
+  const row = ask?.row;
+  if (!list.length && !aside?.length && !may) return null;
   return (
     <section className="inbox">
-      <h2>Reports received <span>{list.length}</span></h2>
-      <p className="quiet">Notes from the stations that are not incidents yet.</p>
-      <ul>{list.map((r) => (
+      <div className="head"><div><h2>Reports received <span>{list.length}</span></h2>
+        <p className="quiet">{list.length ? 'Notes from the stations that are not incidents yet.' : 'No report is waiting.'}</p></div>
+        {may && <button type="button" onClick={() => setAsk({ kind: 'edit' })}>Add a report</button>}</div>
+      {list.length > 0 && <ul>{list.map((r) => (
         <li key={r.id}>
           <div><b>{r.subject}</b><small>{r.sender}, {when(r.received_at, now)}</small></div>
-          <p>{r.body.split('\n').slice(3).join(' ').slice(0, 170)}…</p>
+          <p>{excerpt(r.body)}</p>
           {may && <div className="row"><Link className="button solid" to={`/new?report=${r.id}`}>Open incident</Link>
+            <button type="button" className="plain" aria-label={`Edit the report: ${r.subject}`} onClick={() => setAsk({ kind: 'edit', row: r })}>Edit</button>
             <Do kind="plain" work={() => run(() => api('POST', `/reports/${r.id}/dismiss`), 'Report set aside')}>Set aside</Do></div>}
         </li>
-      ))}</ul>
+      ))}</ul>}
+      {aside && aside.length > 0 && (
+        <details><summary>{aside.length} set aside</summary>
+          <ul className="lines">{aside.map((r) => (
+            <li key={r.id}><span><b>{r.subject}</b><br /><small>{r.sender}, {when(r.received_at, now)}. Set aside by {r.dismissed_by}.</small></span>
+              {may && <span><Do aria-label={`Put back: ${r.subject}`} work={() => run(() => api('POST', `/reports/${r.id}/restore`), 'Report put back')}>Put back</Do> <button type="button" className="plain" aria-label={`Delete: ${r.subject}`} onClick={() => setAsk({ kind: 'drop', row: r })}>Delete</button></span>}</li>
+          ))}</ul></details>
+      )}
+      {ask?.kind === 'edit' && (
+        <FormDialog title={row ? 'Edit the report' : 'Add a report'} text={row ? undefined : 'For a report that came by phone or by message. It waits here until somebody opens it as an incident.'} label={row ? 'Save' : 'Add report'} done={row ? 'Report saved' : 'Report added'} onClose={() => setAsk(undefined)}
+          fields={[{ key: 'subject', label: 'Subject', wide: true, max: 160 }, { key: 'sender', label: 'From', max: 120 }, { key: 'station', label: 'Station', max: 80 }, { key: 'body', label: 'What they said', rows: 8 }]}
+          start={{ subject: row?.subject ?? '', sender: row?.sender ?? '', station: row?.station ?? '', body: row?.body ?? '' }}
+          work={(v) => (row ? api('PATCH', `/reports/${row.id}`, v) : api('POST', '/reports', v))} />
+      )}
+      {ask?.kind === 'drop' && <Confirm title="Delete this report" text={`"${row.subject}" is deleted for good.`} label="Delete report" done="Report deleted" onClose={() => setAsk(undefined)} work={() => api('DELETE', `/reports/${row.id}`)} />}
     </section>
   );
 }
+
+/** The start of a note, without the lines that only repeat who sent it. */
+const excerpt = (body: string) => {
+  const text = body.split('\n').filter((l) => !/^(from|to|subject|date|sent):/i.test(l.trim())).join(' ').replace(/\s+/g, ' ').trim();
+  return text.length > 170 ? `${text.slice(0, 170)}…` : text;
+};

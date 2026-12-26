@@ -56,7 +56,7 @@ Without a key, the app shows saved samples and templates, labelled as such. To u
 | manager@redbud.example | Duty manager |
 | viewer@redbud.example | Management viewer |
 
-The password is `FIRST_PASSWORD` (default `redbud-aog-2027`). The sign-in page also lets anyone choose an account without a password. **Before putting this on a public address, set `QUICK_SIGN_IN=false` and choose your own password.** The password is stored when the database is first created, so set it before the first start.
+The password is `FIRST_PASSWORD` (default `redbud-aog-2027`). The sign-in page also lets anyone choose an account without a password. **Before putting this on a public address, set `QUICK_SIGN_IN=false` and choose your own password.** The first password is stored when the database is created, so set it before the first start. Later, add people and change passwords under **Setup** in the app.
 
 ## Commands
 

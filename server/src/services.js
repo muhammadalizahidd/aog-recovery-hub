@@ -24,7 +24,7 @@ export function allow(user, permission) {
 }
 
 /** Wrap a write: check the role, lock the desk, run, commit. `now` lets the sample data be written in the past. */
-const act = (permission, fn) => async (db, user, { version, ...args } = {}, { now } = {}) => {
+export const act = (permission, fn) => async (db, user, { version, ...args } = {}, { now } = {}) => {
   allow(user, permission);
   return db.tx(async (q) => {
     const ctx = await begin(q, user, { now, version, as: actsAs(user.role, permission) });
@@ -34,7 +34,7 @@ const act = (permission, fn) => async (db, user, { version, ...args } = {}, { no
   });
 };
 
-const one = async (q, sql, params, what) => {
+export const one = async (q, sql, params, what) => {
   const [row] = await q(sql, params);
   if (!row) throw new Fail(404, `${what} not found`);
   return row;
@@ -95,12 +95,13 @@ export const createIncident = act('createIncident', async (ctx, a) => {
   await refuseDouble(ctx, a.registration);
   const grounded_at = a.grounded_at ?? ctx.now;
   if (new Date(grounded_at) > ctx.now) throw new Fail(400, 'Time grounded cannot be in the future');
-  const [{ n }] = await ctx.q('select coalesce(max(id), 0) + 1 as n from aog.incidents');
+  // The reference follows the id, so the reference of a deleted incident is never used again.
+  const [{ n }] = await ctx.q(`select nextval(pg_get_serial_sequence('aog.incidents', 'id')) as n`);
   const s = suggestUrgency(a, ctx.now);
   const urgency = a.urgency ?? s.level;
   const why = urgency === s.level ? s.rule : `Chosen by ${ctx.user.name}. The rule suggested ${s.level}`;
   const [i] = await insert(ctx.q, 'incidents', {
-    ref: `AOG-${1000 + Number(n)}`, operator: OPERATOR, registration: a.registration, aircraft_type: a.aircraft_type, station: a.station, fault: a.fault,
+    id: Number(n), ref: `AOG-${1000 + Number(n)}`, operator: OPERATOR, registration: a.registration, aircraft_type: a.aircraft_type, station: a.station, fault: a.fault,
     next_flight: a.next_flight, next_flight_at: a.next_flight_at, passengers: a.passengers, contact: a.contact,
     grounded_at, opened_at: ctx.now, owner: ctx.user.name, status: 'triaged', urgency, urgency_reason: why, triaged_at: ctx.now,
   });
@@ -173,6 +174,14 @@ export const reopenIncident = act('reopenIncident', async (ctx, { id, reason }) 
   log(ctx, id, 'reopened', 'Incident reopened', reason);
 });
 
+/** For an incident that should never have been there. Real work is cancelled or closed, and stays on record. */
+export const deleteIncident = act('deleteIncident', async (ctx, { id }) => {
+  const i = await one(ctx.q, 'select * from aog.incidents where id = $1', [id], 'Incident');
+  if (i.status !== 'cancelled') throw new Fail(409, 'Only a cancelled incident can be deleted. Cancel it first');
+  await ctx.q('delete from aog.incidents where id = $1', [id]);
+  log(ctx, null, 'deleted', `Incident ${i.ref} deleted`, `${i.registration} at ${i.station}. ${i.fault}. It was cancelled: ${i.cancel_reason}`);
+});
+
 // -------------------------------------------------------------------- Parts
 
 async function createPart(ctx, incident, p) {
@@ -194,10 +203,12 @@ export const addPart = act('addPart', async (ctx, { id, ...p }) => {
 });
 export const removePart = act('addPart', async (ctx, { id }) => {
   const { part, incident } = await openPart(ctx, id);
-  const [used] = await ctx.q('select 1 from aog.quote_requests where part_id = $1', [id]);
-  if (used) throw new Fail(409, 'Suppliers have already been asked for this part. Correct it instead');
+  if (isOrdered(part)) throw new Fail(409, 'A supplier has an order for this part. Cancel the order in the Decision step first');
+  // The messages stay with the incident. The quotes go with the part.
+  await ctx.q('update aog.messages set request_id = null where request_id in (select id from aog.quote_requests where part_id = $1)', [id]);
   await ctx.q('delete from aog.part_demands where id = $1', [id]);
-  await finishAction(ctx, incident.id, `confirm:${id}`);
+  for (const key of ['confirm', 'quotes', 'review', 'receive']) await finishAction(ctx, incident.id, `${key}:${id}`);
+  await syncEta(ctx, incident.id);
   await syncStatus(ctx, incident.id);
   log(ctx, incident.id, 'part', `Part ${part.part_number} removed`);
 });
@@ -311,10 +322,10 @@ async function askAgain(ctx, before, part, incident, reason) {
   if (isOrdered(before.parts.find((p) => p.id === part.id))) log(ctx, incident.id, 'withdrawn', `Order with ${await endOrder(ctx, incident, part)} cancelled`, reason);
   const rows = await ctx.q(
     `update aog.quote_requests r set outdated_at = $2 from aog.suppliers s
-      where r.part_id = $1 and r.outdated_at is null and s.id = r.supplier_id returning s.*`, [part.id, ctx.now]);
+      where r.part_id = $1 and r.outdated_at is null and s.id = r.supplier_id returning s.*`, [part.id, ctx.now]).then((all) => all.filter((s) => !s.removed_at));
   await finishAction(ctx, incident.id, `review:${part.id}`);
-  await ask(ctx, incident, part, rows, 120);
-  await update(ctx.q, 'part_demands', part.id, { status: 'quoted' });
+  if (rows.length) await ask(ctx, incident, part, rows, 120);
+  await update(ctx.q, 'part_demands', part.id, { status: rows.length ? 'quoted' : 'confirmed' });
   await review(ctx, before, ['quotes', 'documents', 'decision', 'update'], reason);
 }
 
@@ -322,8 +333,8 @@ export const sendRequests = act('sendRequests', async (ctx, { id, supplier_ids, 
   const { part, incident } = await openPart(ctx, id);
   if (part.status === 'needed') throw new Fail(409, 'A maintenance reviewer must confirm the part number first');
   if (isOrdered(part)) throw new Fail(409, 'This part is already ordered');
-  const suppliers = await ctx.q('select * from aog.suppliers where id = any($1::int[]) order by id', [supplier_ids]);
-  if (suppliers.length !== new Set(supplier_ids).size) throw new Fail(400, 'Unknown supplier');
+  const suppliers = await ctx.q('select * from aog.suppliers where id = any($1::int[]) and removed_at is null order by id', [supplier_ids]);
+  if (suppliers.length !== new Set(supplier_ids).size) throw new Fail(400, 'One of these suppliers is no longer on the list. Choose again');
   // Asking a supplier again replaces the earlier request.
   await ctx.q('update aog.quote_requests set outdated_at = $3 where part_id = $1 and supplier_id = any($2::int[]) and outdated_at is null', [id, supplier_ids, ctx.now]);
   await ask(ctx, incident, part, suppliers, deadline_minutes);
@@ -335,6 +346,7 @@ export const correctQuote = act('confirmQuote', async (ctx, { request_id, ...v }
   const { request, part, incident } = await openRequest(ctx, request_id);
   const before = await getIncident(ctx.q, incident.id, ctx.now);
   const row = before.requests.find((r) => r.id === request_id);
+  if (!row.quote) return enterQuote(ctx, request, part, incident, v);
   if (!row.quote || !['received', 'confirmed', 'approved'].includes(row.quote.status)) throw new Fail(409, 'This quote is no longer open');
   if (part.status === 'received') throw new Fail(409, 'This part has been received, so the quote is final');
   const values = {
@@ -353,6 +365,26 @@ export const correctQuote = act('confirmQuote', async (ctx, { request_id, ...v }
     await setEta(ctx, incident.id, part.id, addMin(incident.approved_at, values.lead_minutes), `Delivery time from ${request.supplier} corrected`);
     ctx.drafts.push({ incidentId: incident.id, kind: values.lead_minutes > row.quote.lead_minutes ? 'delay' : 'status' });
   }
+});
+
+/** A supplier that declined can still answer later, for example by phone. */
+async function enterQuote(ctx, request, part, incident, v) {
+  if (isOrdered(part)) throw new Fail(409, 'This part is already ordered');
+  await insert(ctx.q, 'quotes', {
+    request_id: request.id, status: 'received', part_number: v.part_number, price_cents: Math.round(v.price * 100), lead_minutes: Math.round(v.lead_hours * 60), condition: v.condition,
+    location: v.location, shipping_risk: v.shipping_risk, shipping_note: v.shipping_note, valid_until: addMin(ctx.now, (v.valid_hours ?? 24) * 60),
+  });
+  await update(ctx.q, 'quote_requests', request.id, { status: 'replied', replied_at: ctx.now });
+  await addAction(ctx, incident.id, `quotes:${part.id}`, `Check the quotes for ${part.part_number}`, 'coordinator', 60);
+  log(ctx, incident.id, 'quote', `Quote from ${request.supplier} entered by hand`, `${money(Math.round(v.price * 100))}, ${duration(Math.round(v.lead_hours * 60))} to the aircraft.`);
+}
+/** Take a supplier out of the comparison. It can be asked again. */
+export const removeRequest = act('sendRequests', async (ctx, { id }) => {
+  const { request, incident } = await openRequest(ctx, id);
+  const [q] = await ctx.q('select status from aog.quotes where request_id = $1', [id]);
+  if (q?.status === 'approved') throw new Fail(409, 'This supplier has the order. Cancel the order first');
+  await update(ctx.q, 'quote_requests', id, { outdated_at: ctx.now });
+  log(ctx, incident.id, 'quote', `${request.supplier} taken out of the comparison`);
 });
 
 /** The coordinator has checked the quotes against the messages: from now on they count. */
@@ -413,6 +445,24 @@ export const rejectDocument = act('reviewDocs', async (ctx, { id, reason }) => {
   await documentsChanged(ctx, incident, request, 'A document was rejected.');
   await dismissDocument(ctx, doc, reason);
   log(ctx, incident.id, 'document', `${DOCS[doc.kind] ?? 'Document'} from ${request.supplier} rejected`, reason);
+});
+
+export const restoreDocument = act('reviewDocs', async (ctx, { id }) => {
+  const doc = await one(ctx.q, 'select * from aog.documents where id = $1', [id], 'Document');
+  if (!doc.rejected_reason) throw new Fail(409, 'This document is not rejected');
+  const { request, incident } = await openRequest(ctx, doc.request_id);
+  await documentsChanged(ctx, incident, request, 'A rejection was taken back.');
+  await update(ctx.q, 'documents', id, { rejected_reason: null, rejected_by: null });
+  log(ctx, incident.id, 'document', `Rejection taken back: ${DOCS[doc.kind] ?? 'document'} from ${request.supplier}`, 'The documents need a new review.');
+});
+/** Only a file that a person added can be deleted. What a supplier sent is rejected instead. */
+export const deleteDocument = act('addDocument', async (ctx, { id }) => {
+  const doc = await one(ctx.q, 'select * from aog.documents where id = $1', [id], 'Document');
+  if (!doc.content) throw new Fail(409, 'The supplier sent this document. Reject it instead');
+  const { request, incident } = await openRequest(ctx, doc.request_id);
+  await documentsChanged(ctx, incident, request, 'A document was deleted.');
+  await ctx.q('delete from aog.documents where id = $1', [id]);
+  log(ctx, incident.id, 'document', `Uploaded file deleted: ${doc.filename}`, `It was added for ${request.supplier}.`);
 });
 
 export const reviewDocs = act('reviewDocs', async (ctx, { id, quote_ids }) => {
@@ -481,6 +531,13 @@ export const rejectQuote = act('decideQuote', async (ctx, { id, reason }) => {
   await insert(ctx.q, 'approvals', { incident_id: incident.id, quote_id: id, decision: 'rejected', reason, decided_by: ctx.user.name, decided_at: ctx.now, snapshot: snap });
   await update(ctx.q, 'quotes', id, { status: 'rejected' });
   log(ctx, incident.id, 'rejected', `${request.supplier} rejected for ${part.part_number}`, reason);
+});
+
+export const restoreQuote = act('decideQuote', async (ctx, { id }) => {
+  const { quote, request, part, incident } = await openQuote(ctx, id);
+  if (quote.status !== 'rejected') throw new Fail(409, 'This quote is not rejected');
+  await update(ctx.q, 'quotes', id, { status: 'confirmed' });
+  log(ctx, incident.id, 'quote', `Rejection taken back: ${request.supplier} for ${part.part_number}`);
 });
 
 export const withdrawOrder = act('withdrawOrder', async (ctx, { id, reason }) => {
@@ -632,6 +689,38 @@ export const completeAction = act('manageActions', async (ctx, { id }) => {
   log(ctx, a.incident_id, 'action', `Task done: ${a.title}`);
 });
 
+/** A task that a person wrote. Tasks that belong to a step follow that step. */
+async function ownTask(ctx, id) {
+  const a = await one(ctx.q, 'select * from aog.actions where id = $1', [id], 'Task');
+  await openIncident(ctx, a.incident_id, { quiet: true });
+  if (a.key) throw new Fail(409, 'This task belongs to a step and follows it by itself');
+  return a;
+}
+export const editAction = act('manageActions', async (ctx, { id, ...v }) => {
+  const a = await ownTask(ctx, id);
+  if (a.done_at) throw new Fail(409, 'This task is done. Open it again first');
+  await update(ctx.q, 'actions', id, v);
+  log(ctx, a.incident_id, 'action', `Task changed: ${v.title}`, `${ROLES[v.owner_role]}, due ${clock(v.due_at)}.`);
+});
+export const reopenAction = act('manageActions', async (ctx, { id }) => {
+  const a = await ownTask(ctx, id);
+  if (!a.done_at) return;
+  await update(ctx.q, 'actions', id, { done_at: null, done_by: null });
+  log(ctx, a.incident_id, 'action', `Task opened again: ${a.title}`);
+});
+export const deleteAction = act('manageActions', async (ctx, { id }) => {
+  const a = await ownTask(ctx, id);
+  await ctx.q('delete from aog.actions where id = $1', [id]);
+  log(ctx, a.incident_id, 'action', `Task deleted: ${a.title}`);
+});
+
+export const discardUpdate = act('draftUpdate', async (ctx, { id }) => {
+  const u = await one(ctx.q, 'select * from aog.stakeholder_updates where id = $1', [id], 'Update');
+  await openIncident(ctx, u.incident_id);
+  if (u.status !== 'draft') throw new Fail(409, 'Only drafts can be discarded');
+  await update(ctx.q, 'stakeholder_updates', id, { status: 'superseded' });
+  log(ctx, u.incident_id, 'update', `Customer update draft discarded: ${u.subject}`);
+});
 export const editUpdate = act('draftUpdate', async (ctx, { id, subject, lines }) => {
   const u = await one(ctx.q, 'select * from aog.stakeholder_updates where id = $1', [id], 'Update');
   await openIncident(ctx, u.incident_id);
@@ -653,14 +742,8 @@ export const approveUpdate = act('approveUpdate', async (ctx, { id }) => {
   log(ctx, i.id, 'update', `Customer update approved: ${u.subject}`, 'Recorded as sent. Email is not connected in this version.');
 });
 
-// ------------------------------------------------------ Reports and settings
+// ----------------------------------------------------------------- Settings
 
-export const dismissReport = act('createIncident', async (ctx, { id }) => {
-  const r = await one(ctx.q, 'select * from aog.reports where id = $1', [id], 'Report');
-  if (r.incident_id || r.dismissed_by) return;
-  await update(ctx.q, 'reports', id, { dismissed_by: ctx.user.name });
-  log(ctx, null, 'report', `Report set aside: ${r.subject}`);
-});
 const saveSetting = (ctx, key, value) => ctx.q('insert into aog.settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(value)]);
 export const saveWeights = act('manageDesk', async (ctx, { weights }) => {
   await saveSetting(ctx, 'weights', weights);
@@ -683,7 +766,7 @@ export async function getIncident(q, id, now = new Date()) {
       'parts', ${agg('select * from aog.part_demands where incident_id = i.id')},
       'requests', ${agg(`select r.*, s.name as supplier, s.city,
           (select to_jsonb(q) from aog.quotes q where q.request_id = r.id) as quote,
-          coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'filename', d.filename, 'rejected_reason', d.rejected_reason, 'added_by', d.added_by) order by d.id) from aog.documents d where d.request_id = r.id), '[]') as documents
+          coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'filename', d.filename, 'rejected_reason', d.rejected_reason, 'uploaded', d.content is not null, 'added_by', d.added_by) order by d.id) from aog.documents d where d.request_id = r.id), '[]') as documents
         from aog.quote_requests r join aog.suppliers s on s.id = r.supplier_id join aog.part_demands p on p.id = r.part_id where p.incident_id = i.id`)},
       'messages', ${agg('select * from aog.messages where incident_id = i.id')},
       'approvals', ${agg('select * from aog.approvals where incident_id = i.id')},
@@ -723,8 +806,6 @@ export async function listIncidents(q) {
   return rows.map((i, n) => ({ ...i, next: full[n].next, steps: full[n].steps }));
 }
 
-export const listReports = (q) => q('select id, sender, station, subject, body, reading, received_at from aog.reports where incident_id is null and dismissed_by is null order by received_at desc');
-
 export const listParts = (q) => q(
   `select p.*, i.registration, i.station, i.urgency, i.ref,
       (select count(*)::int from aog.quote_requests r where r.part_id = p.id and r.outdated_at is null) as asked,
@@ -734,16 +815,29 @@ export const listParts = (q) => q(
 
 export async function getSummary(q) {
   const [row] = await q(`select
-    ${agg(`select id, ref, registration, station, fault, status, grounded_at, triaged_at, approved_at, received_at, released_at, closed_at, urgency, cancel_reason
+    ${agg(`select id, ref, registration, station, fault, status, grounded_at, triaged_at, approved_at, received_at, released_at, closed_at, urgency, cancel_reason, passengers
            from aog.incidents where status in ('closed','cancelled')`, 't.closed_at desc')} as history,
-    ${agg(`select id, status, grounded_at from aog.incidents where ${OPEN}`)} as open,
+    ${agg(`select id, registration, station, fault, status, urgency, passengers, grounded_at, part_eta, rts_eta from aog.incidents where ${OPEN}`)} as open,
+    ${agg(`select p.id, p.part_number, p.description, p.status, p.eta, i.id as incident_id, i.registration, i.station from aog.part_demands p join aog.incidents i on i.id = p.incident_id
+           where p.status in ('ordered','dispatched') and i.${OPEN}`, 't.eta')} as arrivals,
+    ${agg(`select a.decided_at, q.price_cents from aog.approvals a join aog.quotes q on q.id = a.quote_id where q.status = 'approved'
+             and a.id = (select max(b.id) from aog.approvals b where b.quote_id = q.id and b.decision = 'approved')`, 't.decided_at')} as orders,
+    ${agg(`select s.id, s.name, s.city, count(r.id)::int as asked, count(q.id)::int as quoted, (count(q.id) filter (where q.status = 'approved'))::int as ordered,
+             round(avg(q.lead_minutes))::int as lead_minutes, round(avg(q.price_cents))::int as price_cents
+           from aog.suppliers s join aog.quote_requests r on r.supplier_id = s.id left join aog.quotes q on q.request_id = r.id group by s.id`, 't.ordered desc, t.quoted desc, t.name')} as suppliers,
     ${agg(`select a.id, a.title, a.owner_role, a.due_at, i.id as incident_id, i.registration from aog.actions a join aog.incidents i on i.id = a.incident_id
            where a.done_at is null and a.due_at < now() and i.${OPEN}`, 't.due_at')} as overdue`);
   const mins = (a, b) => (new Date(b) - new Date(a)) / 60000;
   const closed = row.history.filter((h) => h.released_at && h.received_at && h.approved_at);
+  const month = Date.now() - 30 * 86_400_000;
+  const recent = (list, key) => list.filter((x) => new Date(x[key]) >= month);
   const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
   return {
     ...row, now: new Date().toISOString(),
+    month: {
+      closed: recent(row.history.filter((h) => h.status === 'closed'), 'closed_at').length,
+      orders: recent(row.orders, 'decided_at').length, spent_cents: recent(row.orders, 'decided_at').reduce((a, o) => a + o.price_cents, 0),
+    },
     average_minutes: Math.round(mean(closed.map((h) => mins(h.grounded_at, h.released_at)))),
     stages: [
       ['Triage', 'grounded_at', 'triaged_at'], ['Sourcing', 'triaged_at', 'approved_at'],

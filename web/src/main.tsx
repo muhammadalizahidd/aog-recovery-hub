@@ -5,7 +5,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNaviga
 import '@fontsource-variable/mona-sans/wdth.css';
 import './styles.css';
 import './workspace.css';
-import { ApiError, HubContext, api, useHub, type Role, type State } from './api';
+import { ApiError, HubContext, api, settled, useHub, type State } from './api';
 import { Brand, Loading } from './ui';
 import { Landing } from './landing/Landing';
 import { AccountMenu } from './AccountMenu';
@@ -14,7 +14,8 @@ import { Board } from './pages/Board';
 import { Parts } from './pages/Parts';
 import { Incident, NewIncident } from './pages/Incident';
 import { Guide } from './pages/Guide';
-import { Summary } from './pages/Summary';
+import { Dashboard } from './pages/Dashboard';
+import { Setup } from './pages/Setup';
 
 function App() {
   const [state, setState] = useState<State | null>();
@@ -59,6 +60,7 @@ function App() {
       try {
         const result = await work();
         await refresh();
+        await settled();
         if (done) say(done);
         return result;
       } catch (e) {
@@ -67,9 +69,9 @@ function App() {
         return undefined;
       }
     },
-    switchTo: async (role: Role) => {
+    switchTo: async (email: string) => {
       try {
-        await api('POST', '/auth/quick', { role });
+        await api('POST', '/auth/quick', { email });
         await refresh();
         return true;
       } catch (e) {
@@ -118,9 +120,10 @@ function Frame({ signOut }: { signOut: () => void }) {
   }, [place]);
   const links = (
     <>
+      <NavLink to="/dashboard">Dashboard</NavLink>
       <NavLink to="/" end className={({ isActive }) => (isActive || /^\/(incidents|new)/.test(pathname) ? 'active' : '')}>Aircraft</NavLink>
       <NavLink to="/parts">Parts</NavLink>
-      <NavLink to="/summary">Summary</NavLink>
+      <NavLink to="/setup">Setup</NavLink>
       <NavLink to="/guide">Help</NavLink>
     </>
   );
@@ -128,7 +131,7 @@ function Frame({ signOut }: { signOut: () => void }) {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <NavLink to="/" className="brand"><Brand /></NavLink>
+        <NavLink to="/dashboard" className="brand"><Brand /></NavLink>
         <nav className="main-nav" aria-label="Main">{links}</nav>
         <AccountMenu signOut={signOut} />
       </header>
@@ -140,7 +143,9 @@ function Frame({ signOut }: { signOut: () => void }) {
           <Route path="/new" element={<NewIncident />} />
           <Route path="/parts" element={<Parts />} />
           <Route path="/incidents/:id/:step?" element={<Incident />} />
-          <Route path="/summary" element={<Summary />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/summary" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/setup" element={<Setup />} />
           <Route path="/guide" element={<Guide />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

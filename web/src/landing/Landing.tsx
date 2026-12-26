@@ -6,6 +6,7 @@ import { FLOW } from '../../../shared/flow.js';
 import { DALLAS_NOTE, SUPPLIERS } from '../../../server/src/samples.js';
 import { hours, money } from '../format';
 import { useSlide } from '../slide';
+import { InfoMark } from '../InfoMark';
 import { Brand } from '../ui';
 import { useProgress } from './useProgress';
 import './landing.css';
@@ -69,7 +70,7 @@ function Stand({ go }: { go: React.ReactNode }) {
           <h2>One valve will not close.</h2>
           <p>N0472R is stuck in Dallas. Flight RB 218 leaves at 09:40 with 132 people booked, and there is no spare at the station.</p>
         </div>
-        <p className="stand-note">Fictional aircraft and data</p>
+        <div className="stand-note">Fictional aircraft and data<InfoMark of="front" /></div>
       </div>
     </section>
   );

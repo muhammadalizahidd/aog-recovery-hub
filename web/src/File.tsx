@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api, useHub, type Role } from './api';
-import { ROLES } from '../../shared/rules.js';
 import { can, rolesOf } from '../../shared/permissions.js';
-import { clock, date, ms, roleTitle, span, when } from './format';
+import { clock, date, fromLocal, ms, roleTitle, span, toLocal, when } from './format';
+import { Confirm, FormDialog } from './FormDialog';
 import { Dialog, Do, Field, Mode, RoleBadge } from './ui';
 
 const LOUD = ['delay', 'problem', 'withdrawn', 'cancelled'];
@@ -72,15 +72,19 @@ function Messages({ d }: { d: any }) {
 
 const STEP_OF: Record<string, string> = { confirm: 'part', quotes: 'quotes', review: 'documents', receive: 'delivery' };
 
+const over = (d: any) => ['closed', 'cancelled'].includes(d.incident.status);
+const OWNERS = (['coordinator', 'reviewer', 'manager'] as Role[]).map((r): [string, string] => [r, roleTitle(r)]);
+
 export function Tasks({ d, plain }: { d: any; plain?: boolean }) {
   const { state, run } = useHub();
   const [adding, setAdding] = useState(false);
   const [bad, setBad] = useState(false);
   const [v, setV] = useState({ title: '', owner_role: 'coordinator', due: '60' });
+  const [ask, setAsk] = useState<{ kind: 'edit' | 'drop'; row: any }>();
   const mine = rolesOf(state.user.role);
+  const may = !over(d) && can(state.user.role, 'manageActions');
   const open = d.actions.filter((a: any) => !a.done_at);
   const done = d.actions.filter((a: any) => a.done_at);
-  const over = ['closed', 'cancelled'].includes(d.incident.status);
   const add = async () => {
     if (!v.title.trim()) return setBad(true);
     if (await run(() => api('POST', `/incidents/${d.incident.id}/actions`, { title: v.title, owner_role: v.owner_role, due_minutes: Number(v.due) }), 'Task added')) { setAdding(false); setBad(false); setV({ ...v, title: '' }); }
@@ -91,22 +95,29 @@ export function Tasks({ d, plain }: { d: any; plain?: boolean }) {
       {!open.length && <p className="quiet">No open tasks.</p>}
       <ul className="lines">{open.map((a: any) => (
         <li key={a.id}>
-          <span><b>{a.title}</b><br /><small>{roleTitle(a.owner_role)}, {a.overdue ? <em>overdue since {when(a.due_at, d.now)}</em> : `due ${when(a.due_at, d.now)}`}</small></span>
+          <span><b>{a.title}</b><br />{!a.key && may && !plain && <span className="tiny"><button type="button" className="link small" aria-label={`Edit task: ${a.title}`} onClick={() => setAsk({ kind: 'edit', row: a })}>Edit</button><button type="button" className="link small" aria-label={`Delete task: ${a.title}`} onClick={() => setAsk({ kind: 'drop', row: a })}>Delete</button></span>}<small>{roleTitle(a.owner_role)}, {a.overdue ? <em>overdue since {when(a.due_at, d.now)}</em> : `due ${when(a.due_at, d.now)}`}</small></span>
           {a.key ? <Link to={`/incidents/${d.incident.id}/${STEP_OF[a.key.split(':')[0]] ?? 'report'}`}>Open</Link>
-            : !over && (mine.includes(a.owner_role) || mine.includes('manager')) && <Do work={() => run(() => api('POST', `/actions/${a.id}/done`), 'Task done')}>Done</Do>}
+            : may && (mine.includes(a.owner_role) || mine.includes('manager')) && <Do work={() => run(() => api('POST', `/actions/${a.id}/done`), 'Task done')}>Done</Do>}
         </li>
       ))}</ul>
-      {!plain && done.length > 0 && <details><summary>{done.length} finished</summary><ul className="lines">{done.map((a: any) => <li key={a.id}><span>{a.title}</span><span className="quiet">{a.done_by}, {when(a.done_at, d.now)}</span></li>)}</ul></details>}
-      {!plain && !over && can(state.user.role, 'manageActions') && (adding ? (
+      {!plain && done.length > 0 && <details><summary>{done.length} finished</summary><ul className="lines">{done.map((a: any) => <li key={a.id}><span>{a.title}</span><span className="quiet">{a.done_by}, {when(a.done_at, d.now)}{!a.key && may && <><br /><button type="button" className="link small" aria-label={`Open task again: ${a.title}`} onClick={() => run(() => api('POST', `/actions/${a.id}/reopen`), 'Task opened again')}>Open again</button></>}</span></li>)}</ul></details>}
+      {!plain && may && (adding ? (
         <div className="draft">
           <Field label="Task" flag={bad && !v.title.trim()} hint={bad && !v.title.trim() ? 'Say what has to be done.' : undefined}><input autoFocus value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} /></Field>
           <div className="row end">
-            <Field label="For"><select value={v.owner_role} onChange={(e) => setV({ ...v, owner_role: e.target.value })}>{(['coordinator', 'reviewer', 'manager'] as Role[]).map((r) => <option key={r} value={r}>{(ROLES as Record<string, string>)[r]}</option>)}</select></Field>
+            <Field label="For"><select value={v.owner_role} onChange={(e) => setV({ ...v, owner_role: e.target.value })}>{OWNERS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></Field>
             <Field label="Due in"><select value={v.due} onChange={(e) => setV({ ...v, due: e.target.value })}><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select></Field>
           </div>
           <div className="row"><Do kind="solid" work={add}>Add task</Do><button type="button" onClick={() => setAdding(false)}>Cancel</button></div>
         </div>
       ) : <button type="button" onClick={() => setAdding(true)}>Add a task</button>)}
+      {ask?.kind === 'edit' && (
+        <FormDialog title="Edit the task" label="Save" done="Task saved" onClose={() => setAsk(undefined)}
+          fields={[{ key: 'title', label: 'Task', wide: true }, { key: 'owner_role', label: 'For', options: OWNERS }, { key: 'due_at', label: 'Due, Central', type: 'datetime-local' }]}
+          start={{ title: ask.row.title, owner_role: ask.row.owner_role, due_at: toLocal(ask.row.due_at) }}
+          work={(v) => api('PATCH', `/actions/${ask.row.id}`, { ...v, due_at: v.due_at === toLocal(ask.row.due_at) ? ask.row.due_at : fromLocal(v.due_at) })} />
+      )}
+      {ask?.kind === 'drop' && <Confirm title="Delete this task" text={`"${ask.row.title}" is deleted. The history keeps a line about it.`} label="Delete task" done="Task deleted" onClose={() => setAsk(undefined)} work={() => api('DELETE', `/actions/${ask.row.id}`)} />}
     </>
   );
 }
