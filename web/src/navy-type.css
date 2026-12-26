@@ -1,0 +1,15 @@
+/* The type of the navy theme: a serif for titles and large figures, a plain sans for the work, and a
+   monospaced face for part and reference numbers. Browsers download a font only once a page uses it. */
+:root[data-theme=navy] {
+  --sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --display: 'Instrument Serif', Georgia, serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+/* The serif has one weight and small lower-case letters, so it is set lighter and slightly larger. */
+[data-theme=navy] :is(h1, .kpis b, .elapsed b, .points, .race strong, .landing h2, .guide > section > h2, .stage h2, .to-aircraft h2, .dialog header h2) {
+  font-family: var(--display); font-weight: 400; font-stretch: 100%; font-size-adjust: .55; letter-spacing: 0;
+}
+[data-theme=navy] :is(.mono, .valve span) { font-family: var(--mono); font-size: .93em; font-weight: 500; letter-spacing: -.01em; }
+[data-theme=navy] input.mono { font-weight: 400; }
+[data-theme=navy] .valve span { font-size: 12px; }
+@media (max-width: 860px) { [data-theme=navy] input.mono { font-size: 16px; } }
