@@ -1,5 +1,5 @@
 AOG RECOVERY COORDINATION HUB
-What the project does today (25 December 2026)
+What the project does today (26 December 2026)
 
 
 IN SHORT
@@ -10,121 +10,95 @@ one grounded aircraft from the first report until it flies again: which
 part is needed, which supplier to use, when the part will arrive, and what
 to tell the customer.
 
-It is a working demo. The airline, aircraft, parts, suppliers and messages
-are all fictional. It does not decide whether a part or an aircraft is safe
-or approved to fly.
+It is a working system with made-up data. The airline, aircraft, parts,
+suppliers and messages are all fictional. It does not decide whether a part
+or an aircraft is safe or approved to fly.
 
 
 WHO USES IT
 
-AOG coordinator        Opens incidents, asks suppliers for quotes, closes
-                       incidents
-Maintenance reviewer   Confirms part numbers, reviews documents, records
-                       the aircraft's release
+AOG desk lead          Holds the next three roles and can do every step
+AOG coordinator        Opens incidents, asks suppliers for quotes, records
+                       deliveries, closes incidents
+Maintenance reviewer   Confirms part numbers, reviews documents, checks the
+                       delivered part, records the aircraft's release
 Duty manager           Approves suppliers and customer updates
 Management viewer      Reads everything, changes nothing
 
-Each role can only do its own job. The server enforces this. In the app:
-
-- Every task shows the name and role of the person who must do it.
-- Aircraft waiting for you come first, under "Your turn".
-- A padlock marks anything your role cannot do, and names the role that can.
-- The "How it works" page has a full table of who can do what.
-- When the next step is for someone else, the demo changes to that person and
-  says so. You can also change role in the menu at the top right.
+The server makes sure that each role can only do its own work. When a step
+belongs to someone else, the app names that person.
 
 
-HOW AN INCIDENT WORKS
+THE NINE STEPS
 
- 1. The coordinator pastes a technician's note. The app fills in the form
-    and shows what information is missing.
- 2. The app suggests an urgency level from fixed rules. The coordinator
-    sets it.
- 3. The maintenance reviewer confirms the part number.
- 4. The coordinator sends quote requests to suppliers, with a deadline.
- 5. Replies arrive. The app reads the price, delivery time and other
-    details from each one, and the coordinator checks them.
- 6. The app scores each supplier out of 100:
-       Time to aircraft   40%
-       Documents          30%
-       Shipping risk      15%
-       Price              15%
- 7. The maintenance reviewer reviews the supplier's documents.
- 8. The duty manager approves a supplier and gives a reason. The app blocks
-    approval if a required document is missing, the part number is
-    different, the quote has expired, or nobody has reviewed the documents.
- 9. The app tracks the delivery. If it is delayed, the arrival time changes,
-    the old time is kept, and a new customer update is drafted.
-10. The duty manager approves each customer update before it is sent.
-11. The part arrives and is checked. The reviewer records that the aircraft
-    was released. The release itself happens outside this app.
-12. The coordinator closes the incident once all closing checks pass.
+Everything happens on one screen. The main button saves the step and opens
+the next one.
+
+1. Report           Check the facts read from the technician's note
+2. Part             Confirm the part number, quantity and condition
+3. Quotes           Ask the suppliers. All of them answer at once
+4. Documents        Check each supplier's certificates
+5. Decision         Choose a supplier from a ranked list
+6. Customer update  Check and send the drafted message
+7. Delivery         Record dispatch and arrival, then check the part
+8. Release          Record the release that qualified staff signed elsewhere
+9. Close            Send the final update and close the incident
+
+Suppliers are scored out of 100: time to aircraft 40%, documents 30%,
+shipping risk 15%, price 15%. The app blocks approval if a document is
+missing, the part number or condition is wrong, the quote has expired, or
+nobody has reviewed the documents.
+
+
+CORRECTING A MISTAKE
+
+Any earlier step can be opened and changed. The change shows everywhere at
+once. If other steps depend on it, the app says what will happen before it
+saves, and marks those steps "Check again". For example, a new quantity asks
+the suppliers again. The old value stays in the history.
+
+Only the duty manager or desk lead can cancel a placed order or reopen a
+closed incident.
 
 
 THE SCREENS
 
-Aircraft      Every grounded aircraft on a line showing its time on the
-              ground, with the next step and who does it
-One incident  Its timeline, whose turn it is, all 13 steps, suppliers,
-              messages and history
+Front page    What the app does, for visitors who have not signed in
+Sign in       Choose an account
+Aircraft      Every grounded aircraft with its next step, and new reports
+One incident  The nine steps, with facts, messages, tasks and history beside
+              them, and a PDF report
 Parts         Every part needed and how far along it is
-Summary       Average time on the ground, overdue actions and past incidents
-How it works  Roles, the 13 steps, and who can do what
-
-There is also a form for opening an incident, and a PDF report for each one.
+Summary       Average time on the ground, overdue tasks, past incidents
+Help          The people, the steps, and who can do what
 
 
-THE DEMO STORY
+WHAT IS REAL AND WHAT IS NOT
 
-Choose "Start the guided story" on the first page. Each incident page then
-shows the current step and who must do it. The demo changes to that person for
-you when a step is finished.
-
-An aircraft is grounded in Dallas and needs a valve. Tamarind is faster and
-cheaper, but a document is missing, so the app blocks it. Copperline is
-slower but has complete documents, and scores 80.1 against 78.0. After
-Copperline is approved, the courier reports a three-hour delay.
-
-The bar at the bottom of the screen runs the demo. "Start demo" carries out
-the steps on screen, one after another, until the incident is closed. A
-pointer shows each click, and a label says what is clicked and why. It changes
-to the right role, fills in the fields and opens the next screen. While the
-team waits for a supplier or courier, the simulated clock runs until something
-happens. "Stop demo" stops it at any time, and "Start demo" carries on from
-there. "Jump to a stage" loads a later point, and "Start over" clears your
-changes.
-
-Forms with empty fields have an "Autofill" button. It fills only the empty
-fields, with made-up sample data, and never submits the form.
-
-
-WHAT IS REAL AND WHAT IS SIMULATED
-
-Working:     The full workflow, scoring, approval checks, role limits,
-             history log, document upload and PDF report.
-Simulated:   Supplier replies, courier messages, sample certificates and
-             the clock. Sending is simulated too: no email leaves the app.
+Working:     All nine steps, corrections, scoring, approval checks, role
+             limits, history, document upload, PDF report, saved data.
+Sample:      The 14 suppliers and their replies, which vary each time, and
+             their certificates. No email leaves the app.
 Not built:   Real email, supplier or courier connections, purchase orders,
-             payments, customer login and a mobile app.
+             payments, user management, customer login and a mobile app.
 
 
 CURRENT SETUP
 
-Database     None needed. Changes are kept in the app's memory: they survive
-             a page refresh and are cleared when the app stops. Supabase can
-             be connected later to keep them.
-AI           Not switched on. The app shows saved samples and templates,
-             labelled as such. Live AI needs an API key and has not been
-             tested with the real service.
-Hosting      Runs on this computer only. It is not online.
-Built with   React (screens), Node.js (server), PostgreSQL (optional data)
+Data         Saved in the ".data" folder on this computer. On Netlify, each
+             visitor's data is saved in their own browser. To share incidents
+             between people, run the server with Supabase.
+AI           Not switched on. The app shows templates and saved samples,
+             labelled as such. Live AI needs a key and has not been tested
+             with the real service.
+Built with   React (screens), Node.js (server), PostgreSQL (data)
 
 
 HOW TO START IT
 
 1. Open a terminal in the project folder.
 2. Run:  npm start
-3. Open  http://localhost:4000  and choose "Start the guided story".
+3. Open  http://localhost:4000  and sign in as the AOG desk lead.
 
 On a new computer, install Node.js 22 or later, then run "npm install" and
 "npm run build" first.
@@ -132,18 +106,19 @@ On a new computer, install Node.js 22 or later, then run "npm install" and
 
 STILL TO DO
 
-- Connect Supabase, if changes must be kept
-- Add an AI key, if live AI is wanted
 - Ask someone with AOG experience to confirm the scoring and urgency rules,
   which are proposals for now
 - Confirm the client accepts Node.js, because their brief suggested .NET
-- Before putting it online, turn off demo mode and set a private password
-- Record the two-minute overview video
+- Connect Supabase, if several people must share incidents
+- Add an AI key, if live AI is wanted
+- Before putting the server version online, turn off quick sign-in and set a
+  private password (see README.md)
 
 
 MORE DETAIL
 
 README.md                 Setup, Supabase and moving to another server
-docs/DEMO_SCRIPT.md       What to click and say in a presentation
+docs/USER_GUIDE.md        How to use the app
+docs/SYSTEM_PLAN.md       The nine steps and the correction rules
 docs/PRD.md               Full requirements
 docs/ARCHITECTURE.md      Technical overview and status

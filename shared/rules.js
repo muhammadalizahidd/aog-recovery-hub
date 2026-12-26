@@ -8,6 +8,7 @@ export const DOCS = {
 export const REQUIRED_DOCS = Object.keys(DOCS);
 
 export const ROLES = {
+  lead: 'AOG desk lead',
   coordinator: 'AOG coordinator',
   reviewer: 'Maintenance reviewer',
   manager: 'Duty manager',
@@ -72,6 +73,11 @@ export function rankQuotes(quotes, requiredDocs, weights = DEFAULT_WEIGHTS) {
     .sort((a, b) => b.total - a.total || a.id - b.id);
 }
 
+/** Best first. A part may be in the required condition or a better one. */
+export const CONDITIONS = ['New', 'Overhauled', 'Serviceable'];
+export const expired = (quote, now) => new Date(quote.valid_until) <= new Date(now);
+export const NOT_REVIEWED = 'Documents have not been reviewed';
+
 /** Reasons a quote cannot be approved. An empty list means it can be. */
 export function approvalBlocks(quote, part, now) {
   const blocks = [];
@@ -81,8 +87,9 @@ export function approvalBlocks(quote, part, now) {
   if (quote.part_number !== part.part_number) {
     blocks.push(`Part number ${quote.part_number} differs. Needs engineering review`);
   }
-  if (new Date(quote.valid_until) <= new Date(now)) blocks.push('The quote has expired');
-  if (!quote.docs_reviewed_at) blocks.push('Documents have not been reviewed');
+  if (CONDITIONS.indexOf(quote.condition) > CONDITIONS.indexOf(part.condition)) blocks.push(`${quote.condition} is below the required condition, ${part.condition.toLowerCase()}`);
+  if (expired(quote, now)) blocks.push('The quote has expired');
+  if (!quote.docs_reviewed_at) blocks.push(NOT_REVIEWED);
   return blocks;
 }
 
@@ -102,7 +109,7 @@ export function closingChecks({ incident, parts, actions, updates }) {
   return [
     { label: 'Part received', ok: parts.length > 0 && parts.every((p) => p.status === 'received') },
     { label: 'Release recorded, with a reference', ok: Boolean(incident.release_ref) },
-    { label: open ? `No open actions (${open} left)` : 'No open actions', ok: open === 0 },
+    { label: open ? `No open tasks (${open} left)` : 'No open tasks', ok: open === 0 },
     { label: 'Final customer update approved', ok: updates.some((u) => u.kind === 'final' && u.status === 'sent') },
   ];
 }
@@ -114,6 +121,6 @@ export function deriveStatus(incident, parts) {
   if (all('received')) return 'received';
   if (all('dispatched', 'arrived', 'received')) return 'in_transit';
   if (all('ordered', 'dispatched', 'arrived', 'received')) return 'approved';
-  if (parts.some((p) => !['needed', 'confirmed'].includes(p.status))) return 'sourcing';
+  if (parts.some((p) => p.status !== 'needed')) return 'sourcing';
   return incident.urgency ? 'triaged' : 'opened';
 }

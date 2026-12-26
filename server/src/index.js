@@ -6,23 +6,25 @@ import { aiStatus } from './ai.js';
 
 let db;
 try {
-  db = await openDb();
+  db = await openDb({ dir: config.dataDir });
 } catch (e) {
-  if (!config.databaseUrl) throw e;
-  console.error(`Could not open the database in DATABASE_URL: ${e.message || e.code}`);
-  console.error('To run the demo without a database, leave DATABASE_URL empty in .env.');
+  if (config.databaseUrl) {
+    console.error(`Could not open the database in DATABASE_URL: ${e.message || e.code}`);
+    console.error('To keep the data in a local folder instead, leave DATABASE_URL empty in .env.');
+  } else console.error(`Could not open the data folder ${config.dataDir}: ${e.message}`);
   process.exit(1);
 }
 await ensureSeeded(db);
 const server = createApp(db).listen(config.port, (err) => {
   if (err?.code === 'EADDRINUSE') {
     console.error(`Port ${config.port} is already in use. The app may already be running: http://localhost:${config.port}`);
-    process.exit(1);
+    db.close().finally(() => process.exit(1));
+    return;
   }
   if (err) throw err;
-  console.log(`AOG Recovery demo: http://localhost:${config.port}`);
-  console.log(db.kind === 'memory' ? 'No database needed. Changes last until you stop the app.' : 'Saving to the PostgreSQL server in DATABASE_URL.');
-  console.log(aiStatus.live ? `AI is live (${aiStatus.model}).` : 'AI shows saved samples.');
+  console.log(`AOG Recovery: http://localhost:${config.port}`);
+  console.log(db.kind === 'file' ? `Saving to ${config.dataDir}.` : 'Saving to the PostgreSQL server in DATABASE_URL.');
+  console.log(aiStatus.live ? `AI is live (${aiStatus.model}).` : 'AI is off. Notes are read and updates drafted with fixed templates.');
 });
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {

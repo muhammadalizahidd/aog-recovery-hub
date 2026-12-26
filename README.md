@@ -1,6 +1,6 @@
 # AOG Recovery Coordination Hub
 
-An illustrative demo of an aircraft-on-ground recovery desk. All data is synthetic. It does not establish parts eligibility, conformity or airworthiness.
+A recovery desk for aircraft on ground: one aircraft, nine steps, from the first report to flying again. All data is synthetic. It does not establish parts eligibility, conformity or airworthiness.
 
 ## Run it
 
@@ -12,15 +12,15 @@ npm run build
 npm start
 ```
 
-Open http://localhost:4000. There is no database to install or connect, and it works offline. Changes are kept in memory: they survive a page refresh and are cleared when the app stops.
+Open http://localhost:4000. There is no database to install, and it works offline. Data is saved in the `.data` folder and is still there after a restart. Only one copy of the app can use that folder at a time.
 
-New here? Choose **Start the guided story** on the first page, or open **How it works** for the steps and who can do what.
+New here? Sign in as the **AOG desk lead**, who can do every step, and read the [user guide](docs/USER_GUIDE.md).
 
 For development, `npm run dev` serves the web app on http://localhost:5173 with live reload.
 
 ## Connect Supabase (optional)
 
-Do this only if changes must be kept after the app stops.
+Do this when several people on different computers must share the same incidents.
 
 1. Create a Supabase project in the region closest to where the app runs. Distance adds delay to every action.
 2. In the project, open **Connect** and copy the **Session pooler** connection string.
@@ -50,32 +50,33 @@ Without a key, the app shows saved samples and templates, labelled as such. To u
 
 | Email | Role |
 |---|---|
+| lead@redbud.example | AOG desk lead: holds the next three roles |
 | coordinator@redbud.example | AOG coordinator |
 | reviewer@redbud.example | Maintenance reviewer |
 | manager@redbud.example | Duty manager |
 | viewer@redbud.example | Management viewer |
 
-The password is `DEMO_PASSWORD` (default `aog-demo-2027`). In demo mode the sign-in page also has one-click sign-in. **Before putting this on a public address, set `DEMO_MODE=false` and choose your own password.** The password is stored when the database is first created, so set it before the first start.
+The password is `FIRST_PASSWORD` (default `redbud-aog-2027`). The sign-in page also lets anyone choose an account without a password. **Before putting this on a public address, set `QUICK_SIGN_IN=false` and choose your own password.** The password is stored when the database is first created, so set it before the first start.
 
 ## Commands
 
 | Command | Does |
 |---|---|
 | `npm test` | Runs the API and AI tests on a temporary database |
-| `npm run db:migrate` | Creates or updates the tables in `DATABASE_URL` |
-| `npm run db:reset` | Clears all demo data in `DATABASE_URL` and starts again |
+| `npm run db:migrate` | Creates or updates the tables |
+| `npm run db:reset` | Deletes all data and restores the samples. Stop the app first |
 
-The `db:` commands need `DATABASE_URL`. Set `TEST_DATABASE_URL` to run the main tests on a real server. Use a throwaway database: the tests erase its `aog` data.
+The `db:` commands work on `DATABASE_URL`, or on the `.data` folder when it is empty. Set `TEST_DATABASE_URL` to run the main tests on a real server. Use a throwaway database: the tests erase its `aog` data.
 
 ## Documents
 
-[PRD](docs/PRD.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md), [architecture and status](docs/ARCHITECTURE.md), [demo script](docs/DEMO_SCRIPT.md)
+[PRD](docs/PRD.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md), [architecture and status](docs/ARCHITECTURE.md), [user guide](docs/USER_GUIDE.md), [plan for the nine-step system](docs/SYSTEM_PLAN.md)
 "# aog-recovery-hub"
 
 ## Deploy to Netlify
 
 Connect the repository on Netlify and push. `netlify.toml` holds all the settings, so leave the base directory, build command and publish directory empty on the site itself. No environment variables are needed.
 
-Netlify serves files only, so in that build the server code and its database run inside the visitor's browser tab. Each visitor has a separate demo, a page reload keeps it, and closing the tab clears it. AI shows saved samples, because a key must never be put in a web page. To share data between people, use PostgreSQL or live AI, run `npm start` on a Node host instead.
+Netlify serves files only, so in that build the server code and its database run inside the visitor's browser tab. Each visitor has their own copy of the data, saved in that browser. AI shows saved samples, because a key must never be put in a web page. To share data between people, use PostgreSQL or live AI, run `npm start` on a Node host instead.
 
 To build the same site locally: `npm run build:static` (output in `web/dist-static`).

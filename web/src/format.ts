@@ -6,8 +6,8 @@ const day = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day
 const weekday = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
 
 export const ms = (d: string | Date) => new Date(d).getTime();
-export const clock = (d: string) => time.format(new Date(d));
-export const date = (d: string) => day.format(new Date(d));
+export const clock = (d: string | Date) => time.format(new Date(d));
+export const date = (d: string | Date) => day.format(new Date(d));
 export const longDate = (d: string) => weekday.format(new Date(d));
 /** "18:50", or "18:50, Jan 13" when it is not the same day as `now`. */
 export const when = (d: string, now: string) => (date(d) === date(now) ? clock(d) : `${clock(d)}, ${date(d)}`);
@@ -36,6 +36,14 @@ export function fromLocal(local: string) {
   const guess = ms(`${local}:00Z`);
   const offset = ms(`${toLocal(new Date(guess).toISOString())}:00Z`) - guess;
   return new Date(guess - offset).toISOString();
+}
+
+/** The next, or the latest, moment at which the desk clock shows this time, as desk time. */
+export function nearest(time: string, which: 'next' | 'last') {
+  const now = Date.now();
+  const at = [-1, 0, 1].map((d) => ms(fromLocal(`${toLocal(new Date(now + d * 86_400_000).toISOString()).slice(0, 10)}T${time}`)));
+  const best = which === 'next' ? at.find((t) => t > now)! : at.findLast((t) => t <= now)!;
+  return toLocal(new Date(best).toISOString());
 }
 
 export const initials = (name: string) => name.split(' ').map((w) => w[0]).join('').slice(0, 2);

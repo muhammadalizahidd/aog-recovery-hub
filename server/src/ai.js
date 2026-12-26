@@ -3,17 +3,17 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { config } from './config.js';
 import { insert } from './db.js';
-import { begin, finish } from './sim.js';
+import { begin, finish } from './core.js';
 import { Fail, clock, duration, money } from './util.js';
-import { DOCS, rankQuotes } from '../../shared/rules.js';
-import { DALLAS_INTAKE, DALLAS_NOTE } from './samples.js';
+import { rankQuotes } from '../../shared/rules.js';
+import { parseNote, squash } from './parse.js';
 import { getIncident } from './services.js';
 
 /*
  * AI reads and drafts. It has no tools and no access to writes: everything it
  * returns is shown to a person, who decides. When the service is off or fails,
- * saved samples (Dallas story) or templates (everything else) are used, and
- * the result is labelled with its mode: live, sample or template.
+ * fixed templates are used, and the result is labelled with its mode: live,
+ * sample (a stored reading of a sample report) or template.
  */
 
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -40,8 +40,8 @@ async function ask(schema, task, data) {
 }
 
 /** Try the live service, fall back to the offline result. */
-async function run(fallbackMode, offline, online) {
-  if (live) {
+async function run(fallbackMode, offline, online, allowed = true) {
+  if (live && allowed) {
     try {
       return { mode: 'live', output: await online() };
     } catch (e) {
@@ -51,7 +51,6 @@ async function run(fallbackMode, offline, online) {
   return { mode: fallbackMode, output: offline() };
 }
 
-const modeFor = (incident) => (incident.scenario === 'dallas' ? 'sample' : 'template');
 /** Keep only references that really exist in this incident. */
 const checkRefs = (lines, valid) => lines.map((l) => ({ text: l.text, refs: [...new Set(l.refs)].filter((r) => valid.has(r)) }));
 const refsOf = (d) => new Set([...d.messages.map((m) => `m${m.id}`), ...d.events.map((e) => `e${e.id}`)]);
@@ -71,62 +70,17 @@ async function save(db, incidentId, row) {
 const Intake = z.object({
   registration: z.string().nullable(), aircraft_type: z.string().nullable(), station: z.string().nullable().describe('City name only'),
   fault: z.string().nullable().describe('One short phrase'), next_flight: z.string().nullable(),
-  next_flight_time: z.string().nullable().describe('24-hour HH:MM'), passengers: z.number().int().nullable(), contact: z.string().nullable(),
+  grounded_time: z.string().nullable().describe('When the aircraft was grounded, 24-hour HH:MM'), next_flight_time: z.string().nullable().describe('24-hour HH:MM'), passengers: z.number().int().nullable(), contact: z.string().nullable(),
   part_number: z.string().nullable(), part_description: z.string().nullable(), quantity: z.number().int().nullable(),
   summary: z.array(z.object({ text: z.string(), quote: z.string().describe('Exact words copied from the note that support this') })).describe('Two to four statements'),
 });
 
-export async function readNote(text) {
-  const isSample = squash(text) === squash(DALLAS_NOTE);
-  const { mode, output } = await run(isSample ? 'sample' : 'template', () => (isSample ? DALLAS_INTAKE : parseNote(text)),
+/** `reading` is the stored reading of a report that came in from a station. */
+export async function readNote(text, reading) {
+  const { mode, output } = await run(reading ? 'sample' : 'template', () => reading ?? parseNote(text),
     () => ask(Intake, 'Read this technician note. Extract the incident details and summarize it.', { note: text }));
   const note = squash(text);
   return { mode, ...output, summary: output.summary.map((s) => ({ ...s, verified: Boolean(s.quote) && note.includes(squash(s.quote)) })) };
-}
-const squash = (s) => s.replace(/\s+/g, ' ').trim();
-
-function parseNote(text) {
-  const get = (re) => text.match(re)?.[1] ?? null;
-  const first = squash(text).split(/(?<=[.!?])\s/)[0].slice(0, 200);
-  return {
-    registration: get(/\b(N\d[0-9A-Z]{2,5})\b/), aircraft_type: get(/\b(SJ-\d+)\b/), station: get(/\bat ([A-Z][a-z]+(?: [A-Z][a-z]+)?)/),
-    fault: null, next_flight: get(/\b(RB ?\d{2,4})\b/), next_flight_time: get(/\b([01]\d:[0-5]\d|2[0-3]:[0-5]\d)\b(?! CT)/),
-    passengers: Number(get(/(\d+) (?:booked|passengers|pax)/i)) || null, contact: null,
-    part_number: get(/\b(SYN-[\dA-Z]+(?:-[\dA-Z]+)*)\b/), part_description: null, quantity: 1, summary: first ? [{ text: first, quote: first }] : [],
-  };
-}
-
-// ------------------------------------------------------------------ Quotes
-
-const Extract = z.object({
-  part_number: z.string().nullable(), price: z.number().nullable().describe('US dollars'), lead_hours: z.number().nullable().describe('Total hours to the aircraft'),
-  condition: z.string().nullable(), location: z.string().nullable(), shipping_risk: z.enum(['low', 'medium', 'high']).nullable().describe('low: direct. medium: one normal connection. high: tight connection or likely miss'),
-  shipping_note: z.string().nullable().describe('One short sentence on the route'), valid_hours: z.number().nullable(),
-  documents_attached: z.array(z.enum(['release', 'trace', 'conformance'])).describe(`Only those stated as attached. ${JSON.stringify(DOCS)}`),
-});
-
-export async function extractQuote(db, requestId) {
-  const [m] = await db.query(
-    `select m.*, i.scenario from aog.messages m join aog.incidents i on i.id = m.incident_id
-      where m.request_id = $1 and m.kind = 'supplier' order by m.id limit 1`, [requestId]);
-  if (!m) throw new Fail(404, 'There is no reply to read');
-  const { mode, output } = await run(modeFor(m), () => parseReply(m.body),
-    () => ask(Extract, 'Extract the quote from this supplier email.', { subject: m.subject, body: m.body }));
-  return save(db, m.incident_id, { kind: 'extract', message_id: m.id, mode, output });
-}
-
-export function parseReply(body) {
-  const get = (re) => body.match(re)?.[1] ?? null;
-  const num = (v) => (v ? Number(v.replaceAll(',', '')) : null);
-  const attached = (get(/Attached: (.+?)\./) ?? '').toLowerCase();
-  const route = get(/hours, (.+?)\./);
-  return {
-    part_number: get(/\b(SYN-[\dA-Z-]+)\b/), price: num(get(/USD ([\d,]+)/)), lead_hours: num(get(/about ([\d.]+) hours/)),
-    condition: get(/, (\w+) condition/)?.replace(/^./, (c) => c.toUpperCase()) ?? null, location: get(/shelf in ([A-Z]\w+)/),
-    shipping_risk: !route ? null : /tight/.test(route) ? 'high' : /direct/.test(route) ? 'low' : 'medium',
-    shipping_note: route && `Travels ${route}`, valid_hours: num(get(/valid for (\d+) hours/)),
-    documents_attached: Object.keys(DOCS).filter((d) => attached.includes(DOCS[d].toLowerCase())),
-  };
 }
 
 // ----------------------------------------------- Summary and explanation
@@ -135,7 +89,7 @@ const Lines = z.object({ lines: z.array(z.object({ text: z.string(), refs: z.arr
 
 export async function summarize(db, incidentId) {
   const d = await getIncident(db.query, incidentId);
-  const { mode, output } = await run(modeFor(d.incident), () => ({ lines: templateSummary(d) }),
+  const { mode, output } = await run('template', () => ({ lines: templateSummary(d) }),
     () => ask(Lines, 'Summarize where this incident stands in three to five sentences for a coordinator starting a shift. Cite the id of every record you rely on.', {
       messages: d.messages.map((m) => ({ id: `m${m.id}`, from: m.sender, subject: m.subject, body: m.body, sent: clock(m.sent_at) })),
       events: d.events.map((e) => ({ id: `e${e.id}`, at: clock(e.at), title: e.title, detail: e.detail })),
@@ -146,14 +100,11 @@ export async function summarize(db, incidentId) {
 function templateSummary(d) {
   const i = d.incident;
   const lines = [{ text: `${i.registration} has been on the ground at ${i.station} since ${clock(i.grounded_at)}. ${i.fault}.`, refs: [`e${d.events[0].id}`, ...d.messages.filter((m) => m.kind === 'note').map((m) => `m${m.id}`)] }];
-  for (const r of d.requests) {
+  for (const r of d.requests.filter((x) => !x.outdated_at)) {
     const mail = d.messages.filter((m) => m.request_id === r.id && m.kind === 'supplier').map((m) => `m${m.id}`);
-    if (r.status !== 'replied') continue;
     if (r.quote) lines.push({ text: `${r.supplier} quoted ${money(r.quote.price_cents)} with ${duration(r.quote.lead_minutes)} to the aircraft${r.quote.status === 'approved' ? ', and was approved' : ''}.`, refs: mail });
-    else lines.push({ text: `${r.supplier} has replied and the quote has not been confirmed.`, refs: mail });
+    else if (r.status === 'declined') lines.push({ text: `${r.supplier} cannot supply the part.`, refs: mail });
   }
-  const late = d.requests.filter((r) => r.status === 'overdue').map((r) => r.supplier);
-  if (late.length) lines.push({ text: `${late.join(' and ')} missed the reply deadline.`, refs: d.events.filter((e) => e.type === 'overdue' && late.some((s) => e.title.startsWith(s))).map((e) => `e${e.id}`) });
   const eta = d.events.findLast((e) => e.type === 'eta');
   if (eta && i.part_eta && !['received', 'closed'].includes(i.status)) lines.push({ text: `The part is due ${clock(i.part_eta)}.`, refs: [`e${eta.id}`] });
   const rel = d.events.find((e) => e.type === 'released');
@@ -165,10 +116,10 @@ export async function explainRanking(db, incidentId, partId) {
   const d = await getIncident(db.query, incidentId);
   const part = d.parts.find((p) => p.id === partId);
   if (!part) throw new Fail(404, 'Part not found');
-  const rows = d.requests.filter((r) => r.part_id === partId && ['confirmed', 'approved'].includes(r.quote?.status));
+  const rows = d.requests.filter((r) => r.part_id === partId && !r.outdated_at && ['confirmed', 'approved'].includes(r.quote?.status));
   const ranked = rankQuotes(rows.map((r) => ({ ...r.quote, supplier: r.supplier })), part.required_docs, d.weights);
-  if (ranked.length < 2) throw new Fail(409, 'There must be at least two confirmed quotes to compare');
-  const { mode, output } = await run(modeFor(d.incident), () => ({ text: templateExplain(ranked) }),
+  if (ranked.length < 2) throw new Fail(409, 'There must be at least two accepted quotes to compare');
+  const { mode, output } = await run('template', () => ({ text: templateExplain(ranked) }),
     () => ask(z.object({ text: z.string() }), 'Explain in two to four sentences why these supplier options are ranked in this order, and name anything that blocks approval. The scores come from fixed rules: do not change them or recommend a different order.', {
       weights: d.weights, options: ranked.map((r) => ({ supplier: r.supplier, score: r.total.toFixed(1), points: r.points, hours: r.lead_minutes / 60, price: money(r.price_cents), shipping: r.shipping_note, blocks: r.blocks })),
     }));
@@ -187,15 +138,15 @@ function templateExplain([a, b]) {
 
 const Draft = z.object({ subject: z.string(), lines: Lines.shape.lines });
 
-export async function draftUpdate(db, { incidentId, kind }) {
+export async function draftUpdate(db, { incidentId, kind, now }, { offline = false } = {}) {
   const d = await getIncident(db.query, incidentId);
   const i = d.incident;
   if (['closed', 'cancelled'].includes(i.status)) return;
   const facts = customerFacts(d, kind);
-  const { mode, output } = await run(modeFor(i), () => templateUpdate(d, kind, facts),
-    () => ask(Draft, `Draft a short customer update. Type: ${{ status: 'progress', delay: 'delay notice', final: 'aircraft back in service' }[kind]}. Use only these facts and cite their ids. One sentence per line, no greeting or sign-off. Do not mention suppliers or prices.`, { aircraft: i.registration, station: i.station, facts }));
+  const { mode, output } = await run('template', () => templateUpdate(d, kind, facts),
+    () => ask(Draft, `Draft a short customer update. Type: ${{ status: 'progress', delay: 'delay notice', correction: 'correction of an earlier message', final: 'aircraft back in service' }[kind]}. Use only these facts and cite their ids. One sentence per line, no greeting or sign-off. Do not mention suppliers or prices.`, { aircraft: i.registration, station: i.station, facts }), !offline);
   await db.tx(async (q) => {
-    const ctx = await begin(q, null);
+    const ctx = await begin(q, null, { now });
     await q(`update aog.stakeholder_updates set status = 'superseded' where incident_id = $1 and status = 'draft'`, [incidentId]);
     await insert(q, 'stakeholder_updates', { incident_id: incidentId, kind, subject: output.subject, lines: checkRefs(output.lines, refsOf(d)), ai_mode: mode, created_at: ctx.now });
     await finish(ctx);
@@ -211,9 +162,9 @@ function customerFacts(d, kind) {
     if (i.released_at) facts.push({ id: `e${id('released')}`, text: `The maintenance team released the aircraft to service at ${clock(i.released_at)}.` });
     return facts;
   }
+  if (kind === 'correction') facts.unshift({ id: `e${id('edited') ?? d.events[0].id}`, text: 'This message corrects details in our earlier update.' });
   if (kind === 'delay') {
-    const mail = d.messages.findLast((m) => m.kind === 'courier');
-    if (mail) facts.push({ id: `m${mail.id}`, text: 'The courier has reported a delay to the replacement part.' });
+    if (id('delay')) facts.push({ id: `e${id('delay')}`, text: 'The replacement part is delayed.' });
   }
   if (i.part_eta) {
     const previous = d.etas.at(-2);
@@ -223,6 +174,6 @@ function customerFacts(d, kind) {
   return facts;
 }
 const templateUpdate = (d, kind, facts) => ({
-  subject: `${d.incident.registration} at ${d.incident.station}: ${{ status: d.incident.part_eta ? 'part on order' : 'recovery under way', delay: 'part delayed', final: 'back in service' }[kind]}`,
+  subject: `${d.incident.registration} at ${d.incident.station}: ${{ status: d.incident.part_eta ? 'part on order' : 'recovery under way', delay: 'part delayed', correction: 'corrected details', final: 'back in service' }[kind]}`,
   lines: facts.map((f) => ({ text: f.text, refs: [f.id] })),
 });

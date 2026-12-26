@@ -1,7 +1,8 @@
 export class Fail extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -13,6 +14,9 @@ const clockFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
 /** "01:00 CT on Jan 13" */
 export const clock = (d) => `${clockFmt.format(new Date(d))} CT on ${dayFmt.format(new Date(d))}`;
+
+/** "18:50", Central */
+export const timeOfDay = (d) => clockFmt.format(new Date(d));
 
 export const duration = (minutes) => {
   const h = Math.floor(minutes / 60);

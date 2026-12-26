@@ -1,22 +1,23 @@
 import { localFetch } from '#backend';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-export type Role = 'coordinator' | 'reviewer' | 'manager' | 'viewer';
+export type Role = 'lead' | 'coordinator' | 'reviewer' | 'manager' | 'viewer';
 export type User = { name: string; role: Role; email: string };
-export type State = { now: string; rev: number; next_at: string | null; user: User; team: Record<Role, string>; demo: boolean; storage: 'memory' | 'server' | 'browser'; ai: { live: boolean; model: string | null } };
+export type Weights = { time: number; documents: number; shipping: number; price: number };
+export type State = {
+  rev: number; user: User; team: Record<Role, string>; storage: 'memory' | 'file' | 'server' | 'browser'; ai: { live: boolean; model: string | null };
+  /** Accounts can be chosen without a password. */
+  quick: boolean;
+  weights: Weights; second_person: boolean;
+};
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public field?: string) {
+  constructor(public status: number, message: string, public field?: string, public code?: string) {
     super(message);
   }
 }
 
-/** When this window last changed something on the server. */
-let wrote = 0;
-export const lastWrite = () => wrote;
-
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
-  if (method !== 'GET') wrote = Date.now();
   const file = body instanceof Blob;
   let res: Response;
   try {
@@ -28,12 +29,12 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   } catch (e) {
     if (localFetch) {
       console.error(e);
-      throw new ApiError(0, 'The demo could not start in this browser. Reload the page, or try another browser');
+      throw new ApiError(0, 'The app could not start in this browser. Reload the page, or try another browser');
     }
     throw new ApiError(0, 'Cannot reach the server. Check that it is running');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong', data.field);
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong', data.field, data.code);
   return data;
 }
 
@@ -45,8 +46,6 @@ type Hub = {
   say: (text: string, bad?: boolean) => void;
   /** Resolves to false when the change failed. */
   switchTo: (role: Role) => Promise<boolean>;
-  /** Tell the user that the demo changed role, and for which step. Null clears the message. */
-  handover: (role: Role | null, step?: string) => void;
   /** The account menu, where a user can pick any role. */
   accountOpen: boolean;
   setAccountOpen: (open: boolean) => void;

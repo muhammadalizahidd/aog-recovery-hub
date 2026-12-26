@@ -7,12 +7,12 @@ import { ROOT, config } from './config.js';
  * Two stores behind one interface:
  *   query(text, params) -> rows
  *   tx(fn)              -> runs fn(query) in a transaction
- * With no DATABASE_URL, everything lives in this process's memory: nothing to
- * install, no files, and a fresh demo on every start. With DATABASE_URL, `pg`
- * connects to Supabase or any other PostgreSQL server.
+ * With a DATABASE_URL, `pg` connects to Supabase or any other PostgreSQL server.
+ * Without one, PostgreSQL runs inside this process and keeps its files in `dir`.
+ * With neither, the data lives in memory (tests, and the browser build).
  */
-export async function openDb({ url = config.databaseUrl } = {}) {
-  const db = url ? openServer(url) : await openMemory();
+export async function openDb({ url = config.databaseUrl, dir } = {}) {
+  const db = url ? openServer(url) : await openLocal(dir);
   await migrate(db);
   return db;
 }
@@ -59,16 +59,38 @@ function openServer(url) {
   };
 }
 
-async function openMemory() {
+/** Two programs must never write to the same folder: that would damage the data. */
+function claim(dir) {
+  const file = path.join(dir, 'in-use');
+  fs.mkdirSync(dir, { recursive: true });
+  const pid = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8'));
+  if (pid && pid !== process.pid && alive(pid)) throw new Error(`The data folder is in use by another copy of the app (process ${pid}). Stop it first.`);
+  fs.writeFileSync(file, String(process.pid));
+  return () => fs.rmSync(file, { force: true });
+}
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+async function openLocal(dir) {
   // PGlite runs the same SQL inside this process, so both stores share one set of queries.
+  const release = dir ? claim(dir) : () => {};
   const { PGlite } = await import('@electric-sql/pglite');
-  const lite = await PGlite.create();
+  const lite = await PGlite.create(dir ? path.join(dir, 'db') : undefined);
   return {
-    kind: 'memory',
+    kind: dir ? 'file' : 'memory',
     query: async (text, params) => (await lite.query(text, params)).rows,
     exec: (text) => lite.exec(text),
     tx: (fn) => lite.transaction((t) => fn(async (text, params) => (await t.query(text, params)).rows)),
-    close: () => lite.close(),
+    async close() {
+      await lite.close();
+      release();
+    },
   };
 }
 

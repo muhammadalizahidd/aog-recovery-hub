@@ -1,6 +1,6 @@
 # Implementation plan
 
-Companion to [PRD.md](PRD.md). It covers how the demo is built, in what order, and how each part is checked.
+Companion to [PRD.md](PRD.md). It covers how the app is built. The nine-step system and its rules for corrections are in [SYSTEM_PLAN.md](SYSTEM_PLAN.md).
 
 ## 1. Stack
 
@@ -8,7 +8,7 @@ Companion to [PRD.md](PRD.md). It covers how the demo is built, in what order, a
 |---|---|---|
 | Web | React, TypeScript, Vite | Plain CSS, no component library |
 | API | Node.js, Express | Plain JavaScript modules, no build step |
-| Default store | PGlite (a PostgreSQL engine running inside Node), in memory | Nothing to install. Cleared when the app stops |
+| Default store | PGlite (a PostgreSQL engine running inside Node), saved in `.data` | Nothing to install |
 | Optional database | PostgreSQL through the `pg` driver | Used when `DATABASE_URL` is set: Supabase or any PostgreSQL server |
 | AI | Claude, called from the server | Falls back to saved samples |
 | Files | Stored in PostgreSQL, 5 MB limit | One backup or migration moves everything |
@@ -26,10 +26,10 @@ Moving to a VPS: dump the `aog` schema, restore it on the new server, change `DA
 ## 3. Structure
 
 ```text
-shared/   Rules, role permissions and the 13 steps (used by API and web)
-server/   API, simulator, AI layer, migrations, seed data, tests
+shared/   Rules, role permissions and the nine steps and correction rules (used by API and web)
+server/   API, sample suppliers, AI layer, migrations, seed data, tests
 web/      React app
-docs/     PRD, plan, architecture and status, demo script
+docs/     PRD, plan, architecture and status, user guide
 ```
 
 ## 4. Main design decisions
@@ -38,30 +38,30 @@ docs/     PRD, plan, architecture and status, demo script
 
 **One permission table.** `shared/permissions.js` says which role may perform each operation. The server enforces it and the web app displays it, so the two cannot disagree.
 
-**One simulated clock.** Supplier replies, deadlines and courier messages are scheduled rows in the database. Moving the clock processes them in time order. Recording a step also adds simulated working time, which keeps the story on the PRD's timings.
+**Real time.** The app uses the real date and time. Sample suppliers answer in the same action that asks them, and people record delivery events.
 
 **Status is derived from parts.** An incident's step is calculated from the state of its parts, so an order falling through returns it to Sourcing without special handling.
 
 **AI output is separate.** AI results are stored in their own table. They become incident data only when a person confirms them. Cited sources are checked against the incident before display.
 
-**The audit log only grows.** A database trigger rejects edits and deletions. The demo reset is the one exception: it clears all demo data together.
+**The audit log only grows.** A database trigger rejects edits and deletions. Restoring the sample data is the one exception: it clears everything together.
 
 ## 5. Interface concept
 
-The visual language comes from airport ground markings. Each aircraft sits on a taxi line that shows its time on the ground: solid for time spent, dashed for time expected. Text is set in one typeface, Inter.
+The visual language comes from airport ground markings. Each aircraft sits on a taxi line that shows its time on the ground: solid for time spent, dashed for time expected. Text is set in one typeface, Mona Sans. A public front page introduces the product before sign-in, with aircraft pictures rendered from our own model (`web/art`).
 
 | Colour | Used for |
 |---|---|
-| Primary, evergreen | Top bar, main buttons, links and finished steps |
+| Primary, evergreen | Top bar and page headers (in its darkest shade), main buttons, links and finished steps |
 | Secondary, gold | Aircraft lines, "your turn", progress and score bars, the active tab |
 | Tertiary, soft sage | Page tint, name tags and quiet panels |
 | Red | Critical urgency, overdue or missing items, and errors only |
 
-Navigation is one top bar. The role menu on its right is where a user changes role in the demo. The demo also changes role by itself when a finished step hands over to someone else, and says so. The menu shows how many aircraft wait for each role. Roles have no colours: work is shown with the name and role of the person responsible.
+Navigation is one top bar. The menu on its right is where a user switches account. The app never switches by itself. The menu shows how many aircraft wait for each role. Roles have no colours: work is shown with the name and role of the person responsible.
 
-Each incident page leads with the step number, what must happen next and whose turn it is. The panel is gold when it is the current user's turn and white otherwise. Where a role cannot act, a padlock names the role that can.
+Each incident has a step bar, one step at a time, the incident file beside it, and one main button in the same place on every step. When the step belongs to somebody else, the app names that person.
 
-## 6. Build order
+## 6. Build order of the first version
 
 | Step | Work | Check |
 |---|---|---|
@@ -72,4 +72,4 @@ Each incident page leads with the step number, what must happen next and whose t
 | 5 | Main screens and the How it works page | Full story completed in a real browser |
 | 6 | PDF report, uploads, editable weights | Automated tests |
 | 7 | Accessibility, responsive layout | Browser checks at desktop and phone widths |
-| 8 | README, architecture and status, demo script | A new person can run it |
+| 8 | README, architecture and status, user guide | A new person can run it |

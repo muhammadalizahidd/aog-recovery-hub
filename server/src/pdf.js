@@ -1,8 +1,8 @@
 import PDFDocument from 'pdfkit';
-import { DOCS, STEPS } from '../../shared/rules.js';
+import { DOCS, ROLES, STEPS } from '../../shared/rules.js';
 import { clock, duration, money } from './util.js';
 
-const NOTICE = 'SYNTHETIC DATA. Illustrative demo only. Not evidence of conformity, eligibility or airworthiness.';
+const NOTICE = 'SYNTHETIC DATA. Illustrative scenario only. Not evidence of conformity, eligibility or airworthiness.';
 
 function build(draw) {
   return new Promise((resolve, reject) => {
@@ -40,7 +40,7 @@ export const sampleDocument = ({ kind, supplier, part, incident, at }) =>
     row(doc, 'Quantity', part.quantity);
     row(doc, 'Serial number', `SYN-SN-${String(supplier.id * 1000 + part.id)}`);
     row(doc, 'For aircraft', incident.registration);
-    row(doc, 'Simulated date', clock(at));
+    row(doc, 'Date', clock(at));
   });
 
 export const incidentReport = (d) =>
@@ -61,7 +61,7 @@ export const incidentReport = (d) =>
     if (end) row(doc, 'Time on ground', duration((new Date(end) - new Date(i.grounded_at)) / 60000));
     row(doc, 'Release reference', i.release_ref);
     heading('Parts');
-    for (const p of d.parts) row(doc, p.part_number, `${p.quantity} x ${p.description}, ${p.status}`);
+    for (const p of d.parts) row(doc, p.part_number, `${p.quantity} x ${p.description}, ${p.status}${p.tracking ? `. ${p.carrier}, tracking ${p.tracking}` : ''}`);
     if (d.approvals.length) {
       heading('Supplier decisions');
       for (const a of d.approvals) {
@@ -71,6 +71,6 @@ export const incidentReport = (d) =>
     heading('Timeline');
     for (const e of d.events) {
       if (doc.y > 690) doc.addPage();
-      row(doc, clock(e.at), `${e.title} (${e.actor})${e.detail ? `\n${e.detail}` : ''}`);
+      row(doc, clock(e.at), `${e.title} (${e.actor}${e.actor_role ? `, ${ROLES[e.actor_role]}` : ''})${e.detail ? `\n${e.detail}` : ''}`);
     }
   });

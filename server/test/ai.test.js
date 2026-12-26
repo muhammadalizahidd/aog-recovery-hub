@@ -35,10 +35,12 @@ after(async () => {
 });
 
 test('live output is used, and invented sources are removed', async () => {
-  reply = { json: { lines: [{ text: 'True.', refs: ['m1', 'm1', 'm99999', 'e1'] }, { text: 'Made up.', refs: ['x'] }] } };
-  const s = await ai.summarize(db, 9);
+  const [m] = await db.query('select id from aog.messages where incident_id = 10 order by id');
+  const note = `m${m.id}`;
+  reply = { json: { lines: [{ text: 'True.', refs: [note, note, 'm99999', 'e1'] }, { text: 'Made up.', refs: ['x'] }] } };
+  const s = await ai.summarize(db, 10);
   assert.equal(s.mode, 'live');
-  assert.deepEqual(s.output.lines, [{ text: 'True.', refs: ['m1'] }, { text: 'Made up.', refs: [] }]);
+  assert.deepEqual(s.output.lines, [{ text: 'True.', refs: [note] }, { text: 'Made up.', refs: [] }]);
   const r = seen.at(-1);
   assert.equal(r.model, 'claude-opus-5-6');
   assert.equal(r.output_config.format.type, 'json_schema');
@@ -46,16 +48,16 @@ test('live output is used, and invented sources are removed', async () => {
 });
 
 test('a note quote that is not in the note is not verified', async () => {
-  const empty = Object.fromEntries(['registration', 'aircraft_type', 'station', 'fault', 'next_flight', 'next_flight_time', 'passengers', 'contact', 'part_number', 'part_description', 'quantity'].map((k) => [k, null]));
+  const empty = Object.fromEntries(['registration', 'aircraft_type', 'station', 'fault', 'next_flight', 'next_flight_time', 'grounded_time', 'passengers', 'contact', 'part_number', 'part_description', 'quantity'].map((k) => [k, null]));
   reply = { json: { ...empty, summary: [{ text: 'A', quote: 'pump is broken' }, { text: 'B', quote: 'engine fell off' }] } };
   assert.deepEqual((await ai.readNote('The pump  is\nbroken.')).summary.map((l) => l.verified), [true, false]);
 });
 
 test('errors and refusals fall back to labelled offline output', async () => {
   reply = null;
-  assert.equal((await ai.summarize(db, 9)).mode, 'template');
+  assert.equal((await ai.summarize(db, 10)).mode, 'template');
   reply = { stop: 'refusal', json: { lines: [] } };
-  const s = await ai.summarize(db, 9);
+  const s = await ai.summarize(db, 10);
   assert.equal(s.mode, 'template');
   assert.ok(s.output.lines.length);
 });

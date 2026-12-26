@@ -4,16 +4,19 @@ import { ROLES } from '../../../shared/rules.js';
 import { PERMISSIONS, ROLE_INFO, can } from '../../../shared/permissions.js';
 import { useHub, type Role } from '../api';
 import { roleTitle } from '../format';
-import { Steps } from '../Steps';
-import { useStory } from '../story';
-import { Do } from '../ui';
+import { FLOW } from '../../../shared/flow.js';
+import { Band, RoleBadge, Tick } from '../ui';
 
 const ROLE_KEYS = Object.keys(ROLES) as Role[];
 const GROUPS = [...new Set(Object.values(PERMISSIONS).map((p) => p.group))];
 
+const WHERE = {
+  file: 'Everything is saved on the computer that runs the app, and is still there after a restart.', server: 'Everything is saved in the company database and shared by all users.',
+  browser: 'Everything is saved in this browser. Another browser or computer has its own copy.', memory: 'Changes last until the app is stopped.',
+};
+
 export function Guide() {
   const { state } = useHub();
-  const story = useStory();
   const { hash } = useLocation();
   useEffect(() => {
     if (!hash) return;
@@ -22,8 +25,8 @@ export function Guide() {
   }, [hash]);
   return (
     <div className="guide">
-      <div className="head"><h1>How it works</h1>{state.demo && <Do kind="solid" work={story}>Start the guided story</Do>}</div>
-      <p className="lead">AOG means "aircraft on ground": it has a fault and cannot fly until it is fixed. This app takes one aircraft from the first report to flying again. Each step belongs to one role, and the app always names the person whose turn it is.</p>
+      <Band><h1>Help</h1>
+      <p className="lead">AOG means "aircraft on ground": it has a fault and cannot fly until it is fixed. This app takes one aircraft from the first report to flying again. Work through the nine steps with the button at the bottom right. Each step belongs to one role, and the app always names the person whose turn it is.</p></Band>
 
       <section>
         <h2>The people</h2>
@@ -41,7 +44,7 @@ export function Guide() {
 
       <section>
         <h2>The steps</h2>
-        <Steps />
+        <ol className="steps plain-steps">{FLOW.map((s, n) => <li key={s.key}><span className="dot">{n + 1}</span><div><b>{s.title}</b><p>{s.why}</p></div><RoleBadge role={s.role as Role} /></li>)}</ol>
       </section>
 
       <section id="roles">
@@ -52,10 +55,10 @@ export function Guide() {
             <thead><tr><th scope="col">Operation</th>{ROLE_KEYS.map((r) => <th scope="col" key={r} className={r === state.user.role ? 'me' : ''}><span>{roleTitle(r)}{r === state.user.role && <small>You</small>}</span></th>)}</tr></thead>
             {GROUPS.map((g) => (
               <tbody key={g}>
-                <tr><th scope="rowgroup" colSpan={5}>{g}</th></tr>
+                <tr><th scope="rowgroup" colSpan={ROLE_KEYS.length + 1}>{g}</th></tr>
                 {Object.entries(PERMISSIONS).filter(([, p]) => p.group === g).map(([key, p]) => (
                   <tr key={key}><th scope="row">{p.label}</th>
-                    {ROLE_KEYS.map((r) => <td key={r} className={r === state.user.role ? 'me' : ''}>{can(r, key as keyof typeof PERMISSIONS) ? <span className="yes"><span aria-hidden="true">✓</span><span className="sr">Yes</span></span> : <span className="no"><span aria-hidden="true">–</span><span className="sr">No</span></span>}</td>)}
+                    {ROLE_KEYS.map((r) => <td key={r} className={r === state.user.role ? 'me' : ''}>{can(r, key as keyof typeof PERMISSIONS) ? <span className="yes"><Tick /><span className="sr">Yes</span></span> : <span className="no"><span aria-hidden="true">–</span><span className="sr">No</span></span>}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -67,19 +70,25 @@ export function Guide() {
       <section>
         <h2>What the markings mean</h2>
         <ul className="legend">
-          <li><div className="ground" aria-hidden="true"><i className="taxi" style={{ left: 0, width: '55%' }} /><i className="taxi ahead" style={{ left: '55%', width: '45%' }} /></div><p><b>Yellow line.</b> Time on the ground. Dashes are time still expected.</p></li>
-          <li><div className="hold" aria-hidden="true"><i /></div><p><b>Stop bar.</b> A supplier cannot be approved yet. The reason is written below it.</p></li>
-          <li><div className="swatch" aria-hidden="true">Your turn</div><p><b>Yellow panel.</b> The next step is yours. A white panel means it belongs to someone else.</p></li>
+          <li><div className="ground" aria-hidden="true"><i className="taxi" style={{ left: 0, width: '55%' }} /><i className="taxi ahead" style={{ left: '55%', width: '45%' }} /></div><p><b>Gold line.</b> Time on the ground. Dashes are time still expected.</p></li>
+          <li><div className="again" aria-hidden="true">Needs attention</div><p><b>Check again.</b> A correction or a problem reached this step. The reason is written in it.</p></li>
+          <li><div className="swatch" aria-hidden="true">Now</div><p><b>Gold step.</b> The step where the recovery stands now. Green steps are done.</p></li>
         </ul>
       </section>
 
-      {state.demo && (
-        <section>
-          <h2>Using the demo</h2>
-          <p>When a step is finished and the next one is for someone else, the demo changes to that person and tells you. To act as someone else yourself, open the role menu at the top right. It also shows how many aircraft wait for each role.</p>
-          <p>The bar at the bottom runs the demo. <b>Start demo</b> carries out the steps on screen, one after another, as the right person. <b>Stop demo</b> stops it at any time, and Start demo carries on from there. A pointer shows each click, and a label says why. When the team is waiting for a supplier or courier, it runs the clock until something happens. <b>Autofill</b>, on forms, fills the empty fields with sample data. <b>Jump to a stage</b> loads a later point in the story. <b>Start over</b> clears your changes.</p>
-        </section>
-      )}
+      <section>
+        <h2>Correcting a mistake</h2>
+        <ul className="answers">
+          <li><b>Open the step and change the value.</b> Every finished step can be opened from the bar at the top. If the change affects other steps, the app says what will follow before it saves.</li>
+          <li><b>Steps marked “Check again” need another look.</b> They rested on the old value. The reason is written in the step, and the main button leads you through only those steps.</li>
+          <li><b>An order is never cancelled by accident.</b> The duty manager has to confirm it.</li>
+          <li><b>A closed incident is read-only.</b> The duty manager can reopen it with a reason. The history keeps old and new values, who changed them and when.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Where the data is kept</h2>
+        <p>{WHERE[state.storage]} Supplier replies come from sample companies and arrive at once. No email leaves this app.</p>
+      </section>
     </div>
   );
 }

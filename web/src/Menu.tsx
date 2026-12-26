@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** A button with a panel under it. Closes on Escape, on a click elsewhere, and when focus leaves. */
-export function Menu({ label, title, auto, open, setOpen, children }: { auto?: string; label: ReactNode; title: string; open: boolean; setOpen: (open: boolean) => void; children: ReactNode }) {
+export function Menu({ label, title, open, setOpen, children }: { label: ReactNode; title: string; open: boolean; setOpen: (open: boolean) => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Menu({ label, title, auto, open, setOpen, children }: { auto?: s
   }, [open, setOpen]);
   return (
     <div className="menu" ref={box}>
-      <button type="button" className="menu-button" data-auto={auto} ref={button} title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="menu-button" ref={button} title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
         {label}
         <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
       </button>

@@ -16,9 +16,11 @@ export const config = {
   databaseSsl: env.DATABASE_SSL || '',
   databaseCaFile: env.DATABASE_CA_FILE || '',
   production: env.NODE_ENV === 'production',
-  // Demo mode allows one-click sign-in and the timeline controls.
-  demoMode: env.DEMO_MODE !== 'false',
-  demoPassword: env.DEMO_PASSWORD || 'aog-demo-2027',
+  // Used when there is no DATABASE_URL.
+  dataDir: path.resolve(ROOT, env.DATA_DIR || '.data'),
+  // Lets anyone who can open the page choose an account without a password.
+  quickSignIn: (env.QUICK_SIGN_IN ?? env.DEMO_MODE) !== 'false',
+  firstPassword: env.FIRST_PASSWORD || env.DEMO_PASSWORD || 'redbud-aog-2027',
   // auto | live | off
   aiMode: env.AI_MODE || 'auto',
   aiModel: env.AI_MODEL || 'claude-opus-5-6',

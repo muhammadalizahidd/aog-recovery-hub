@@ -7,8 +7,7 @@ import { ROOT, config } from './config.js';
 import { Fail } from './util.js';
 import * as s from './services.js';
 import * as ai from './ai.js';
-import { checkPassword } from './seed.js';
-import { CHAPTERS, playTo } from './story.js';
+import { checkPassword, restoreSample } from './seed.js';
 import { incidentReport, sampleDocument } from './pdf.js';
 
 const COOKIE = 'aog_session';
@@ -19,22 +18,27 @@ const text = (max = 200) => z.string().trim().min(1).max(max);
 const optional = (max = 200) => z.string().trim().max(max).nullish().transform((v) => v || null);
 const date = z.iso.datetime({ offset: true }).transform((v) => new Date(v));
 const id = z.coerce.number().int().positive().max(2_147_483_647);
-const registration = z.string().trim().toUpperCase().regex(/^N0[0-9A-Z]{2,5}$/, 'Demo registrations start with N0, so they cannot match a real aircraft');
-const partNumber = z.string().trim().toUpperCase().regex(/^SYN-[0-9A-Z-]{2,30}$/, 'Demo part numbers start with SYN-');
+const registration = z.string().trim().toUpperCase().regex(/^N0[0-9A-Z]{2,5}$/, 'Registrations here start with N0, so they cannot match a real aircraft');
+const partNumber = z.string().trim().toUpperCase().regex(/^SYN-[0-9A-Z-]{2,30}$/, 'Part numbers here start with SYN-');
 const reason = text(500);
+const urgency = z.enum(['critical', 'high', 'standard']);
+const doc = z.enum(['release', 'trace', 'conformance']);
+const condition = z.enum(['New', 'Overhauled', 'Serviceable']);
+const cancel_order = z.boolean().optional();
 const passengers = z.number().int().min(0).max(1000).nullish().transform((v) => v ?? null);
 
 const Shapes = {
   incident: z.object({
     registration, aircraft_type: optional(60), station: text(80), fault: text(300).transform((v) => v.replace(/\.+$/, '')), next_flight: optional(40), next_flight_at: date.nullish(),
     passengers, contact: optional(200), grounded_at: date.nullish(), note: optional(8000),
+    urgency: urgency.nullish(), report_id: id.nullish(),
     part_number: partNumber.nullish(), part_description: optional(200), quantity: z.number().int().min(1).max(999).nullish(),
   }).refine((v) => !v.part_number || v.part_description, { message: 'Describe the part', path: ['part_description'] }),
-  changes: z.object({ fault: text(300), next_flight: optional(40), next_flight_at: date.nullable(), passengers, contact: optional(200) }).partial(),
-  part: z.object({ part_number: partNumber, description: text(200), quantity: z.number().int().min(1).max(999), condition: z.enum(['New', 'Overhauled', 'Serviceable']).optional(), required_docs: z.array(z.enum(['release', 'trace', 'conformance'])).min(1).optional() }),
+  changes: z.object({ registration, aircraft_type: optional(60), station: text(80), grounded_at: date, urgency, fault: text(300).transform((v) => v.replace(/\.+$/, '')), next_flight: optional(40), next_flight_at: date.nullable(), passengers, contact: optional(200) }).partial(),
+  part: z.object({ part_number: partNumber, description: text(200), quantity: z.number().int().min(1).max(999), condition: condition.optional(), required_docs: z.array(doc).min(1, 'Choose at least one required document').optional() }),
   quote: z.object({
-    part_number: partNumber, price: z.number().positive().max(20_000_000), lead_hours: z.number().positive().max(2000), condition: text(60), location: text(80),
-    shipping_risk: z.enum(['low', 'medium', 'high']), shipping_note: optional(300), valid_hours: z.number().positive().max(2000),
+    part_number: partNumber, price: z.number().positive().max(20_000_000), lead_hours: z.number().positive().max(2000), condition, location: text(80),
+    shipping_risk: z.enum(['low', 'medium', 'high']), shipping_note: optional(300), valid_hours: z.number().positive().max(2000).nullish(),
   }),
   weights: z.object({ time: z.number().int().min(0).max(100), documents: z.number().int().min(0).max(100), shipping: z.number().int().min(0).max(100), price: z.number().int().min(0).max(100) })
     .refine((w) => Object.values(w).reduce((a, b) => a + b, 0) === 100, 'Weights must add up to 100'),
@@ -75,8 +79,8 @@ export function createApp(db) {
     res.json({ ok: true });
   });
   api.get('/auth/options', async (req, res) => {
-    const accounts = config.demoMode ? await db.query('select email, name, role from aog.users order by id') : [];
-    res.json({ demo: config.demoMode, accounts });
+    const accounts = config.quickSignIn ? await db.query('select email, name, role from aog.users order by id') : [];
+    res.json({ quick: config.quickSignIn, accounts });
   });
   api.post('/auth/login', async (req, res) => {
     const { email, password } = z.object({ email: text(), password: text() }).parse(req.body);
@@ -92,8 +96,8 @@ export function createApp(db) {
     attempts.delete(key);
     await startSession(req, res, user);
   });
-  api.post('/auth/demo', async (req, res) => {
-    if (!config.demoMode) throw new Fail(404, 'Not found');
+  api.post('/auth/quick', async (req, res) => {
+    if (!config.quickSignIn) throw new Fail(404, 'Not found');
     const [user] = await db.query('select * from aog.users where role = $1 order by id limit 1', [z.object({ role: text() }).parse(req.body).role]);
     if (!user) throw new Fail(404, 'No such account');
     await startSession(req, res, user);
@@ -116,7 +120,9 @@ export function createApp(db) {
   // ------------------------------------------------------------- Helpers
   /** Run a service, then write any customer update it asked for. */
   const write = (service, args) => async (req, res) => {
-    const { result, drafts } = await service(db, req.user, args(req));
+    // `v` is the version of the incident that the user was looking at.
+    const version = req.query.v == null ? undefined : z.coerce.number().int().parse(req.query.v);
+    const { result, drafts } = await service(db, req.user, { ...args(req), version });
     const drafting = Promise.all(drafts.map((d) => ai.draftUpdate(db, d)));
     // A live draft can take several seconds, so the page picks it up when it is ready.
     if (ai.aiStatus.live) drafting.catch((e) => console.error('Draft failed:', e.message));
@@ -126,16 +132,19 @@ export function createApp(db) {
   const pid = (req) => id.parse(req.params.id);
   const because = (req) => ({ id: pid(req), reason: z.object({ reason }).parse(req.body).reason });
   const justId = (req) => ({ id: pid(req) });
+  const confirmed = (req) => z.object({ cancel_order }).parse(req.body);
 
   // --------------------------------------------------------------- Reads
   api.get('/state', async (req, res) => {
-    const [state] = await db.query(`select now, rev, (select min(due_at) from aog.sim_events where kind <> 'action_due') as next_at from aog.sim_state where id = 1`);
+    const [state] = await db.query('select rev from aog.desk_state where id = 1');
     const people = await db.query('select role, name from aog.users order by id desc');
     const team = Object.fromEntries(people.map((p) => [p.role, p.name]));
-    res.json({ ...state, user: req.user, team, demo: config.demoMode, storage: db.kind, ai: ai.aiStatus });
+    const { weights, second_person } = await s.getSettings(db.query);
+    res.json({ ...state, user: req.user, team, quick: config.quickSignIn, storage: db.kind, ai: ai.aiStatus, weights, second_person });
   });
   api.get('/incidents', async (req, res) => res.json(await s.listIncidents(db.query)));
   api.get('/incidents/:id', async (req, res) => res.json(await s.getIncident(db.query, pid(req))));
+  api.get('/reports', async (req, res) => res.json(await s.listReports(db.query)));
   api.get('/parts', async (req, res) => res.json(await s.listParts(db.query)));
   api.get('/suppliers', async (req, res) => res.json(await db.query('select id, name, city from aog.suppliers order by id')));
   api.get('/summary', async (req, res) => res.json(await s.getSummary(db.query)));
@@ -156,19 +165,29 @@ export function createApp(db) {
 
   // -------------------------------------------------------------- Writes
   api.post('/incidents', write(s.createIncident, (req) => Shapes.incident.parse(req.body)));
-  api.patch('/incidents/:id', write(s.editIncident, (req) => ({ id: pid(req), changes: Shapes.changes.parse(req.body) })));
-  api.post('/incidents/:id/triage', write(s.triage, (req) => ({ id: pid(req), ...z.object({ urgency: z.enum(['critical', 'high', 'standard']), reason: optional(500) }).parse(req.body) })));
+  api.patch('/incidents/:id', write(s.editIncident, (req) => ({ id: pid(req), changes: Shapes.changes.parse(req.body), ...confirmed(req) })));
+  api.post('/incidents/:id/reopen', write(s.reopenIncident, because));
+  api.post('/incidents/:id/undo-release', write(s.undoRelease, because));
+  api.post('/reports/:id/dismiss', write(s.dismissReport, justId));
   api.post('/incidents/:id/cancel', write(s.cancelIncident, because));
-  api.post('/incidents/:id/release', write(s.recordRelease, (req) => ({ id: pid(req), reference: z.object({ reference: text(80) }).parse(req.body).reference })));
+  api.post('/incidents/:id/release', write(s.recordRelease, (req) => ({ id: pid(req), ...z.object({ reference: text(80), released_at: date.nullish() }).parse(req.body) })));
   api.post('/incidents/:id/close', write(s.closeIncident, justId));
   api.post('/incidents/:id/parts', write(s.addPart, (req) => ({ id: pid(req), ...Shapes.part.parse(req.body) })));
   api.post('/incidents/:id/actions', write(s.createAction, (req) => ({ id: pid(req), ...z.object({ title: text(), owner_role: z.enum(['coordinator', 'reviewer', 'manager']), due_minutes: z.number().int().min(5).max(10080) }).parse(req.body) })));
   api.delete('/parts/:id', write(s.removePart, justId));
-  api.post('/parts/:id/confirm', write(s.confirmPart, (req) => ({ id: pid(req), part_number: z.object({ part_number: partNumber }).parse(req.body).part_number })));
-  api.post('/parts/:id/requests', write(s.sendRequests, (req) => ({ id: pid(req), ...z.object({ supplier_ids: z.array(id).min(1).max(20), deadline_minutes: z.number().int().min(15).max(2880) }).parse(req.body) })));
+  api.patch('/parts/:id', write(s.editPart, (req) => ({ id: pid(req), ...Shapes.part.parse(req.body), ...confirmed(req) })));
+  api.post('/parts/:id/confirm', write(s.confirmPart, (req) => ({ id: pid(req), ...Shapes.part.parse(req.body), ...confirmed(req) })));
+  api.post('/parts/:id/requests', write(s.sendRequests, (req) => ({ id: pid(req), ...z.object({ supplier_ids: z.array(id).min(1, 'Choose at least one supplier').max(50), deadline_minutes: z.number().int().min(15).max(2880).default(120) }).parse(req.body) })));
+  api.post('/parts/:id/accept-quotes', write(s.acceptQuotes, justId));
+  api.post('/parts/:id/review', write(s.reviewDocs, (req) => ({ id: pid(req), ...z.object({ quote_ids: z.array(id).min(1, 'Choose at least one quote to review').max(50) }).parse(req.body) })));
+  api.post('/parts/:id/dispatch', write(s.dispatchPart, (req) => ({ id: pid(req), ...z.object({ carrier: optional(80), tracking: optional(80), eta: date.nullish() }).parse(req.body) })));
+  api.post('/parts/:id/eta', write(s.changeEta, (req) => ({ id: pid(req), ...z.object({ eta: date, reason }).parse(req.body) })));
+  api.post('/parts/:id/arrive', write(s.arrivePart, justId));
+  api.post('/parts/:id/undo-delivery', write(s.undoDelivery, justId));
+  api.post('/parts/:id/problem', write(s.reportProblem, (req) => ({ id: pid(req), ...z.object({ kind: z.enum(['wrong', 'damaged', 'documents']), detail: reason, docs: z.array(doc).optional() }).parse(req.body) })));
   api.post('/parts/:id/receive', write(s.receivePart, justId));
   api.post('/parts/:id/withdraw', write(s.withdrawOrder, because));
-  api.post('/requests/:id/quote', write(s.confirmQuote, (req) => ({ request_id: pid(req), ...Shapes.quote.parse(req.body) })));
+  api.post('/requests/:id/quote', write(s.correctQuote, (req) => ({ request_id: pid(req), ...Shapes.quote.parse(req.body) })));
   api.post('/requests/:id/ask-documents', write(s.requestDocs, (req) => ({ request_id: pid(req) })));
   api.post('/requests/:id/documents', express.raw({ type: ['application/pdf', 'image/png', 'image/jpeg'], limit: '5mb' }), write(s.addDocument, (req) => {
     const q = z.object({ kind: z.enum(['release', 'trace', 'conformance', 'other']), filename: text(120) }).parse(req.query);
@@ -177,23 +196,27 @@ export function createApp(db) {
     if (!mime) throw new Fail(400, 'Upload a PDF, PNG or JPEG file');
     return { request_id: pid(req), ...q, mime, content };
   }));
-  api.post('/quotes/:id/review', write(s.reviewDocs, justId));
+  api.post('/documents/:id/reject', write(s.rejectDocument, because));
   api.post('/quotes/:id/approve', write(s.approveQuote, because));
   api.post('/quotes/:id/reject', write(s.rejectQuote, because));
   api.post('/actions/:id/done', write(s.completeAction, justId));
   api.patch('/updates/:id', write(s.editUpdate, (req) => ({ id: pid(req), ...z.object({ subject: text(), lines: z.array(text(1000)).min(1).max(20) }).parse(req.body) })));
   api.post('/updates/:id/approve', write(s.approveUpdate, justId));
   api.put('/settings/weights', write(s.saveWeights, (req) => ({ weights: Shapes.weights.parse(req.body) })));
+  api.put('/settings/second-person', write(s.saveSecondPerson, (req) => z.object({ on: z.boolean() }).parse(req.body)));
+  api.post('/settings/restore', async (req, res) => {
+    if (req.user.role !== 'lead') throw new Fail(403, 'Only the AOG desk lead can restore the sample data');
+    await restoreSample(db);
+    res.json({});
+  });
 
   // ------------------------------------------------------------------ AI
-  api.get('/ai/sample-note', (req, res) => res.json({ text: s.DALLAS_NOTE }));
   api.post('/ai/note', async (req, res) => {
     s.allow(req.user, 'createIncident');
-    res.json(await ai.readNote(z.object({ text: text(8000) }).parse(req.body).text));
-  });
-  api.post('/requests/:id/extract', async (req, res) => {
-    s.allow(req.user, 'confirmQuote');
-    res.json(await ai.extractQuote(db, pid(req)));
+    const { text: note, report_id } = z.object({ text: text(8000), report_id: id.nullish() }).parse(req.body);
+    const [r] = report_id ? await db.query('select body, reading from aog.reports where id = $1', [report_id]) : [];
+    // A stored reading only fits the text that it was made from.
+    res.json(await ai.readNote(note, r?.body.trim() === note ? r.reading : null));
   });
   api.post('/incidents/:id/summary', async (req, res) => {
     s.allow(req.user, 'summarize');
@@ -212,11 +235,6 @@ export function createApp(db) {
     await ai.draftUpdate(db, { incidentId: incident.id, kind: incident.released_at ? 'final' : 'status' });
     res.json({});
   });
-
-  // ---------------------------------------------------------- Simulation
-  const presenter = (req, res, next) => next(config.demoMode ? undefined : new Fail(404, 'Not found'));
-  api.post('/sim/advance', presenter, write(s.advance, (req) => z.object({ minutes: z.number().int().min(1).max(1440).optional(), incident_id: id.nullish(), stop: z.boolean().optional() }).parse(req.body)));
-  api.post('/sim/chapter', presenter, async (req, res) => res.json(await playTo(db, z.object({ chapter: z.enum(CHAPTERS) }).parse(req.body).chapter)));
 
   api.use((req) => {
     throw new Fail(404, `No such endpoint: ${req.path}`);
@@ -237,7 +255,7 @@ export function createApp(db) {
     }
     const status = err.status ?? 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server' : err.message });
+    res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server' : err.message, ...(err.code && { code: err.code }) });
   });
   return app;
 }

@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| Version | 0.2, updated for the chosen stack |
-| Date | 25 December 2026 |
-| Stage | Implemented demo |
+| Version | 0.3, updated for the nine-step system |
+| Date | 26 December 2026 |
+| Stage | Working system on synthetic data |
 | Source | Project 02 of the client's "Aviation AI & Operations Portfolio" brief, 24 December 2026 |
 
-> **Illustrative demo.** The operator, aircraft, parts, suppliers and messages described here are fictional. The product does not establish parts eligibility, conformity or airworthiness.
+> **Illustrative scenario.** The operator, aircraft, parts, suppliers and messages described here are fictional. The product does not establish parts eligibility, conformity or airworthiness.
 
-The client's brief is short, so this document fills gaps with assumptions. Requirements are marked **Brief** when the client asked for them and **Assumed** when we added them. Assumed items need the client's agreement.
+The client's brief is short, so this document fills gaps with assumptions. Requirements are marked **Brief** when the client asked for them, **Assumed** when we added them, and **Added** when they were requested during the project. Assumed items need the client's agreement.
 
 ## 1. Summary
 
@@ -26,9 +26,9 @@ AI reads the messages, points out what is missing and drafts updates. People mak
 1. Show one AOG incident from opening to closure in a live, clickable app.
 2. Show that supplier ranking follows visible rules, not an unexplained AI opinion.
 3. Show that AI output links to its sources and needs human approval before it is used.
-4. Give the client a demo that a presenter can run in about five minutes and reset in one click.
+4. Let one person, or a team, take an incident through every step on one screen, and correct any step later.
 
-### Out of scope for the demo
+### Out of scope
 
 - Live connections to airlines, suppliers, parts marketplaces, couriers or maintenance systems
 - Sending real emails or text messages
@@ -41,6 +41,7 @@ AI reads the messages, points out what is missing and drafts updates. People mak
 
 | Role | What they do in the hub | Source |
 |---|---|---|
+| AOG desk lead | Holds the coordinator, reviewer and manager roles, so one person can do every step | Assumed |
 | AOG coordinator | Opens the incident, sends quote requests, tracks progress, prepares updates | Assumed |
 | Maintenance reviewer | Confirms the part number, reviews supplier documents, confirms work is finished | Assumed |
 | Duty manager | Approves the supplier option, delivery ETA and customer updates | Assumed |
@@ -48,72 +49,33 @@ AI reads the messages, points out what is missing and drafts updates. People mak
 
 The aircraft's customer or operator receives updates but does not log in. A customer login is a possible later phase.
 
-## 4. Demo story
+## 4. Example
 
-An aircraft is grounded in Dallas and needs a hypothetical bleed air valve. Times count from the moment the incident is opened. A simulated clock drives them, and the screen always says so.
+An aircraft is grounded in Dallas and needs a hypothetical bleed air valve. The coordinator opens the report, the reviewer confirms the part, and all suppliers answer at once.
 
-| Time | Event | What the audience sees |
-|---|---|---|
-| 0:00 | Incident opened from a technician's note | AI summarizes the note and lists missing details |
-| 0:10 | Urgency set to Critical | The rule that produced the rating is shown |
-| 0:25 | Part number confirmed by the maintenance reviewer | A part demand appears on the board |
-| 0:35 | Quote requests sent to three suppliers | Reply deadlines start |
-| 1:20 | Supplier A replies: fast and cheaper, but a document is missing | AI fills in the quote fields and flags the gap |
-| 1:50 | Supplier B replies: slower and dearer, with complete documents | The comparison updates |
-| 2:35 | Supplier C has not replied | The request turns overdue and escalates |
-| 2:50 | Duty manager approves Supplier B | Part ETA is 18:50; AI drafts a customer update |
-| 9:00 | Courier reports a three-hour delay | Part ETA moves to 21:50; a revised update is drafted |
-| 21:50 | Part arrives | Maintenance reviewer checks it against the order |
-| 25:30 | Maintenance reviewer records that the aircraft was released outside the hub | Incident is closed and enters the history |
-
-The key moment is the supplier decision. The faster, cheaper supplier does not win, and the audience can see why.
+Three suppliers always give the same reply, so that the rules can be checked. Tamarind is fastest and cheapest of the three but a document is missing, so it cannot be approved. Halden scores 80.6 and Copperline 80.1. The other suppliers vary, so the best option differs from case to case.
 
 ## 5. Screens
 
-A login page carrying the synthetic-data notice comes before these five screens.
+A front page and a sign-in page, both with the synthetic-data notice, come first.
 
-### Screen 1: Incident board and intake
-
-- Open incidents, sorted by urgency, with aircraft, location, time on ground, current step, owner and ETA
-- Intake form: aircraft, location, fault description, time grounded, next affected flight, passengers affected, contact
-- A box for pasting a technician note or email, from which AI suggests form values for the coordinator to accept or edit
-
-### Screen 2: Parts and quote requests
-
-- Parts board with columns: Needed, Confirmed, Quotes requested, Quotes received, Ordered, Received
-- Part details: part number, description, quantity, acceptable condition, documents required
-- Quote request builder: choose suppliers, review the message, set a reply deadline, send (simulated)
-
-### Screen 3: Supplier comparison and approval
-
-- Side-by-side table: availability, location, lead time, price, condition, documents, shipping risk
-- Score with a breakdown for each rule
-- Original supplier message beside the extracted values
-- Approve or reject, with a required reason
-
-### Screen 4: Incident timeline and updates
-
-- Every event in order, showing who or what caused it
-- Actions with an owner and due time; overdue actions are highlighted
-- Draft customer update with source links, then edit, approve and send (simulated)
-
-### Screen 5: Management summary and history
-
-- Open incidents, average time on ground, overdue actions, incidents by current step
-- Searchable closed incidents, each opening its full timeline
-- All figures labelled as calculated from synthetic data
+- **Aircraft:** open incidents with time on ground, current step and who is next, a My work filter, and reports received from the stations.
+- **Incident:** nine steps on one screen, each with one main button that saves and opens the next. The incident file (facts, messages, tasks, history, PDF report) stays beside the work.
+- **Parts:** every part needed and how far along it is.
+- **Summary:** average time on ground, overdue tasks and searchable closed incidents.
+- **Help:** the people, the steps, and who can do what.
 
 ## 6. Functional requirements
 
-**Must** items make up the demo. **Should** items follow if the Must items are finished and stable.
+**Must** items make up the system. **Should** items follow if the Must items are finished and stable.
 
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
 | F1 | Create, edit and view an incident with aircraft, location, urgency and impact | Must | Brief |
 | F2 | Suggest urgency from fixed rules; allow a person to choose another level; the record keeps what the rule suggested | Must | Assumed |
 | F3 | Add required parts; only a maintenance reviewer can confirm a part number | Must | Assumed |
-| F4 | Send a quote request to several suppliers, each with a reply deadline (simulated) | Must | Brief |
-| F5 | Receive mock supplier emails and extract the quote into structured fields | Must | Brief |
+| F4 | Send a quote request to several suppliers in one action (simulated) | Must | Brief |
+| F5 | Receive a varied mock reply from each supplier at once, with the quote already in structured fields that can be corrected | Must | Brief |
 | F6 | Compare and rank suppliers with visible rules | Must | Brief |
 | F7 | Block approval when a required document is missing or the part number differs | Must | Assumed |
 | F8 | Record approval or rejection with name, time and reason | Must | Brief |
@@ -123,11 +85,15 @@ A login page carrying the synthetic-data notice comes before these five screens.
 | F12 | Close an incident only after the closing checks in section 7 pass | Must | Assumed |
 | F13 | Show the management summary and incident history | Must | Brief |
 | F14 | Record every change in an audit log that the app cannot edit | Must | Brief |
-| F15 | Play, pause, step and reset the simulated timeline | Must | Assumed |
+| F15 | Removed on 26 December 2026. It was the simulated timeline; the app now uses the real time | | |
 | F16 | Restrict actions by role, enforced on the server. Show each user what their role can do and who does the rest | Must | Assumed |
 | F17 | Upload and view sample supplier documents | Should | Assumed |
 | F18 | Export a closed incident report as PDF | Should | Assumed |
 | F19 | Let a manager change the ranking weights and see the effect | Should | Assumed |
+| F20 | Correct any earlier step. Everything that depends on it is updated or marked to check again, and the old value stays in the history | Must | Added |
+| F21 | Record dispatch, arrival and delivery problems, and take back a wrong entry | Must | Assumed |
+| F22 | Reopen a closed incident with a reason | Should | Assumed |
+| F23 | Keep all data after a reload or restart, and refuse a change based on an old version | Must | Assumed |
 
 ## 7. Business rules
 
@@ -158,7 +124,7 @@ Each option scores 0 to 100. The score is calculated by ordinary code; AI only e
 | Shipping risk | 15% | Low = 100, Medium = 60, High = 20 |
 | Price | 15% | Lowest price ÷ this option's price |
 
-Worked example for the demo:
+Worked example:
 
 | | Supplier A | Supplier B |
 |---|---|---|
@@ -181,7 +147,7 @@ An option cannot be approved if:
 - the quote has expired, or
 - the maintenance reviewer has not reviewed its documents.
 
-The demo has no override. An alternate part number is marked "Needs engineering review" and the hub never suggests that it is acceptable.
+There is no override. An alternate part number is marked "Needs engineering review" and the hub never suggests that it is acceptable.
 
 ### Closing checks
 
@@ -198,7 +164,7 @@ The demo has no override. An alternate part number is marked "Needs engineering 
 | Extract quote details | AI model fills in price, lead time, condition and documents, leaving unknown values blank | Coordinator confirms each quote |
 | Find missing information | Code compares confirmed fields with a required list; AI words the follow-up question | Coordinator sends it |
 | Rank suppliers | Code applies the rules in section 7; AI explains the outcome | Duty manager decides |
-| Spot overdue milestones | Code compares due times with the simulated clock | Owner acts |
+| Spot overdue milestones | Code compares due times with the real time | Owner acts |
 | Draft customer updates | AI model writes from confirmed incident facts and links to them | Duty manager approves |
 
 Safeguards:
@@ -214,7 +180,7 @@ Safeguards:
 ```text
 React + TypeScript web app
           |
-Node.js API       ----  Timeline simulator (mock suppliers and courier)
+Node.js API       ----  Sample suppliers (varied replies)
    |          |
 SQL database  AI service layer  ----  AI model, or saved sample output
 (records, documents, audit log)
@@ -224,30 +190,32 @@ SQL database  AI service layer  ----  AI model, or saved sample output
 |---|---|---|
 | Web app | React with TypeScript | The brief allows React or Angular |
 | API | Node.js with Express | Chosen for this project. The brief suggests .NET, so confirm the client accepts the change |
-| Database | None needed for the demo: data is kept in memory. PostgreSQL is optional | Setting a connection string keeps the data on Supabase or any PostgreSQL server |
+| Database | Files in a local folder. PostgreSQL is optional | Setting a connection string shares the data through Supabase or any PostgreSQL server |
 | Documents | Stored in the database, 5 MB limit | Everything moves together. Larger files would need file storage |
 | AI | One server-side interface, provider configurable | Keeps the key off the browser and allows saved samples |
-| Document search (RAG) | Not used in this demo | One incident has few messages, so they can go to the model directly. Add it when there are manuals or a large history to search |
+| Document search (RAG) | Not used | One incident has few messages, so they can go to the model directly. Add it when there are manuals or a large history to search |
 
 Main records: Incident, Aircraft, PartDemand, Supplier, QuoteRequest, Quote, Document, Message, ActionItem, EtaChange, StakeholderUpdate, Approval, AiOutput, AuditEvent, User.
 
 ### Quality requirements
 
-- Ordinary screens respond within one second on the demo machine.
+- Ordinary screens respond within one second.
 - The full story can be run with no internet connection by using saved samples.
-- Reset restores the starting data in under five seconds.
+- **Restore sample data** puts the starting data back.
 - Status is never shown by color alone, and the main flow works by keyboard.
 - The synthetic-data notice appears on the login page, sample documents and exports, and in the footer of each screen.
 
 ### Sample data
 
-- 1 main Dallas incident, 3 other open incidents and 8 closed incidents
-- 3 suppliers, 6 or more mock emails and 6 sample documents
+- 3 reports waiting to be opened, 4 open incidents at different steps and 8 closed incidents
+- 14 suppliers with varied prices, delivery times, conditions and documents. At least one option can always be approved
 - Aircraft registrations in the form `N0xxx`. Real US registrations do not start with zero, so these cannot match a real aircraft
 - Part numbers starting `SYN-`, and email addresses ending `.example`
 - Company names checked against real aviation businesses before use
 
 ## 10. Build plan
+
+This was the plan for the first version. The later change to the nine-step system is in [SYSTEM_PLAN.md](SYSTEM_PLAN.md).
 
 | Phase | Work | Finished when |
 |---|---|---|
@@ -263,22 +231,23 @@ The AI step comes after the workflow so that a complete demo exists even if AI w
 
 ## 11. Acceptance checks
 
-1. A presenter completes the Dallas story in five minutes or less without touching the database.
-2. Edits are still there after the page is refreshed.
-3. Approving Supplier A fails and names the missing document.
-4. A coordinator cannot approve a supplier, including by calling the API directly.
-5. The three-hour delay changes the ETA, keeps the old value and creates a new draft update.
-6. Supplier C's request becomes overdue and creates an escalation.
-7. Each source link in an AI summary opens the message it came from.
+1. One person takes a new report to a closed incident using only the form fields and the main button.
+2. No step needs another page, a wait or a clock.
+3. Edits are still there after a reload and after a restart.
+4. Approving a supplier with a missing document fails and names the document.
+5. A coordinator cannot approve a supplier, including by calling the API directly.
+6. A corrected fact changes everything that depends on it, and affected steps are marked to check again.
+7. A new arrival time changes the expected return to service, keeps the old value and creates a new draft update.
 8. No update is sent without a recorded approval.
-9. An incident with an open action cannot be closed.
-10. The story completes with the network disconnected.
+9. An incident with an open task cannot be closed.
+10. All nine steps work at 360 px wide and with the keyboard alone.
+11. The app works with the network disconnected.
 
 ## 12. Questions for the client
 
 | # | Question | Assumption until answered |
 |---|---|---|
-| 1 | Who will see this demo, and when? | AAS and possible GCC partners; no fixed date |
+| 1 | Who will see this, and when? | AAS and possible GCC partners; no fixed date |
 | 2 | Is the user an aircraft operator, an MRO coordinator or a support firm? | An operator's AOG desk |
 | 3 | Are the ranking weights and urgency rules realistic? | Values in section 7 |
 | 4 | Which documents must a supplier provide before approval? | The three listed in section 7 |
@@ -294,7 +263,7 @@ The AI step comes after the workflow so that a complete demo exists even if AI w
 |---|---|
 | The workflow looks unrealistic to aviation professionals | Have an experienced person review section 7 before phase 3 |
 | Viewers think AI is approving parts | Keep approval checks in code, show named approvers and label AI drafts |
-| The demo is mistaken for a delivered client system | Show the synthetic-data notice and provide the status sheet |
+| The app is mistaken for a delivered client system | Show the synthetic-data notice and provide the status sheet |
 | AI or internet fails during a presentation | Use saved samples and rehearse offline |
 | Scope grows into a full maintenance system | Hold to five screens; log other ideas for a later phase |
 
