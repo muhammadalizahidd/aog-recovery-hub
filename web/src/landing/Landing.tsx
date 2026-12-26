@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Check, FileWarning } from 'lucide-react';
 import { Link } from 'react-router';
 import { DEFAULT_WEIGHTS, DOCS, FACTORS, ROLES, rankQuotes } from '../../../shared/rules.js';
@@ -11,7 +11,7 @@ import { Brand } from '../ui';
 import { useProgress } from './useProgress';
 import './landing.css';
 
-export function Landing() {
+export function Landing({ onSignIn }: { onSignIn: () => void }) {
   const [past, setPast] = useState(false);
   useEffect(() => {
     const on = () => setPast(scrollY > innerHeight * 0.5);
@@ -19,22 +19,25 @@ export function Landing() {
     addEventListener('scroll', on, { passive: true });
     return () => removeEventListener('scroll', on);
   }, []);
-  const go = <Link className="button gold" to="/login">Sign in<ArrowRight aria-hidden="true" /></Link>;
+  // The first screen appears before the rest of the page is built.
+  const [rest, setRest] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setRest(true)), 60);
+    return () => clearTimeout(t);
+  }, []);
+  const soon = { onPointerEnter: onSignIn, onFocus: onSignIn };
+  const go = <Link className="button gold" to="/login" {...soon}>Sign in<ArrowRight aria-hidden="true" /></Link>;
   return (
     <div className="landing">
       <a className="skip" href="#recovery">Skip to content</a>
       <header className={`site${past ? ' solid-bar' : ''}`}>
         <a href="#top" className="brand"><Brand /></a>
         <nav aria-label="On this page"><a href="#recovery">The first report</a><a href="#compare">Suppliers</a><a href="#team">The team</a><a href="#limits">Who decides</a></nav>
-        <div><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login">Sign in</Link></div>
+        <div><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login" {...soon}>Sign in</Link></div>
       </header>
       <main>
         <Stand go={go} />
-        <Report />
-        <Compare />
-        <Team />
-        <Limits />
-        <Away go={go} />
+        {rest && <><Report /><Compare /><Team /><Limits /><Away go={go} /></>}
       </main>
       <footer className="site-foot">
         <span className="brand"><Brand /></span>
@@ -44,7 +47,7 @@ export function Landing() {
   );
 }
 
-const Picture = ({ name, alt, ...rest }: { name: string; alt: string; fetchPriority?: 'high' }) => (
+const Picture = ({ name, alt, ...rest }: { name: string; alt: string; fetchPriority?: 'high' | 'low' }) => (
   <picture><source media="(max-aspect-ratio: 4/5)" srcSet={`/img/${name.replace('stand', 'stand-phone')}.webp`} /><img src={`/img/${name}.webp`} alt={alt} {...rest} /></picture>
 );
 
@@ -57,7 +60,7 @@ function Stand({ go }: { go: React.ReactNode }) {
       <div className="stand-view">
         <div className="plate">
           <Picture name="stand" alt="A white and green airliner parked on a wet stand at night" fetchPriority="high" />
-          <div className="skin"><Picture name="stand-skin" alt="" /></div>
+          <div className="skin"><Picture name="stand-skin" alt="" fetchPriority="low" /></div>
           <i className="scan" aria-hidden="true" />
           <p className="valve"><b>Bleed air valve</b><span>SYN-4471-02</span></p>
         </div>

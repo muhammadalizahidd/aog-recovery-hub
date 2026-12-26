@@ -2,6 +2,8 @@
 
 Netlify serves files only. For that build (`npm run build:static`) the code in `server/src` is bundled into the page and runs in the browser, with PGlite as the database. The server code itself is not changed or copied: `vite.config.ts` swaps the few Node packages it imports for the small stand-ins in this folder.
 
+- `lazy.js` downloads all of this when something first asks for data, so the front page stays light.
+- `snapshot.js` runs during the build. It makes a copy of the empty database with the migrations applied, which opens much faster than a new one.
 - `index.js` starts the database and answers `/api` requests. After each change it saves a copy, and it tells other open tabs to read it again.
 - `storage.js` keeps that copy in the browser's IndexedDB, so it is still there after the browser is closed.
 - `express.js` is the part of Express that `server/src/app.js` uses.

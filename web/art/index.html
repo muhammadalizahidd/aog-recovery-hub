@@ -1,12 +1,12 @@
 <!doctype html><title>wait</title><body style="margin:0;background:#c0c"><script type="module">
 import '@fontsource-variable/mona-sans/wdth.css';
 import { createStage } from './stage.ts';
-// index.html?w=1600&h=1000&stand=0&xray=0&leave=0&passes=8&show=jet
+// index.html?w=1600&h=1000&stand=0&xray=0&leave=0&passes=8&show=jet&cam=0,0,-40,8,0,0,20
 const q = Object.fromEntries(new URLSearchParams(location.search));
 await document.fonts.load("600 74px 'Mona Sans Variable'");
 const el = Object.assign(document.createElement('canvas'), { width: +q.w, height: +q.h });
 const stage = createStage(el);
-stage.set({ stand: +q.stand || 0, xray: +q.xray || 0, leave: +q.leave || 0 });
+stage.set({ stand: +q.stand || 0, xray: +q.xray || 0, leave: +q.leave || 0, cam: q.cam?.split(',').map(Number) });
 window.valve = stage.valveAt();
 const out = await stage.develop(+q.passes || 1, q.show || 'all');
 document.body.append(out);

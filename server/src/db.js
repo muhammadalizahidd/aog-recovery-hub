@@ -9,10 +9,10 @@ import { ROOT, config } from './config.js';
  *   tx(fn)              -> runs fn(query) in a transaction
  * With a DATABASE_URL, `pg` connects to Supabase or any other PostgreSQL server.
  * Without one, PostgreSQL runs inside this process and keeps its files in `dir`.
- * With neither, the data lives in memory (tests, and the browser build).
+ * With neither, the data lives in memory (tests, and the browser build). `image` is a ready-made copy to start from.
  */
-export async function openDb({ url = config.databaseUrl, dir } = {}) {
-  const db = url ? openServer(url) : await openLocal(dir);
+export async function openDb({ url = config.databaseUrl, dir, image } = {}) {
+  const db = url ? openServer(url) : await openLocal(dir, image);
   await migrate(db);
   return db;
 }
@@ -77,16 +77,17 @@ function alive(pid) {
   }
 }
 
-async function openLocal(dir) {
+async function openLocal(dir, image) {
   // PGlite runs the same SQL inside this process, so both stores share one set of queries.
   const release = dir ? claim(dir) : () => {};
   const { PGlite } = await import('@electric-sql/pglite');
-  const lite = await PGlite.create(dir ? path.join(dir, 'db') : undefined);
+  const lite = await PGlite.create({ dataDir: dir ? path.join(dir, 'db') : undefined, loadDataDir: await image });
   return {
     kind: dir ? 'file' : 'memory',
     query: async (text, params) => (await lite.query(text, params)).rows,
     exec: (text) => lite.exec(text),
     tx: (fn) => lite.transaction((t) => fn(async (text, params) => (await t.query(text, params)).rows)),
+    dump: () => lite.dumpDataDir('none'),
     async close() {
       await lite.close();
       release();

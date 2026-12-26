@@ -1,6 +1,7 @@
 // Runs the server code in this browser. See README.md in this folder.
 import './globals.js';
 import { Buffer } from 'buffer/';
+import copy from 'virtual:database';
 import { createApp } from '../../../server/src/app.js';
 import { openDb } from '../../../server/src/db.js';
 import { ensureSeeded } from '../../../server/src/seed.js';
@@ -38,8 +39,23 @@ async function restore(db, saved) {
   cookie = saved.cookie;
 }
 
+/** The database copy from the build. Without it, everything still works, but the first start is slower. */
+async function image() {
+  try {
+    const res = await fetch(copy);
+    if (!res.ok) throw new Error(`Status ${res.status}`);
+    return new Blob([await res.arrayBuffer()], { type: 'application/x-gzip' });
+  } catch (e) {
+    console.warn('The ready-made database could not be loaded, so a new one is set up.', e);
+  }
+}
+
 async function boot() {
-  const db = await openDb({ url: '' });
+  const db = await openDb({ url: '', image: copy ? image() : undefined }).catch((e) => {
+    if (!copy) throw e;
+    console.warn('The ready-made database could not be opened, so a new one is set up.', e);
+    return openDb({ url: '' });
+  });
   db.kind = 'browser';
   await alone(async () => {
     const saved = await load();

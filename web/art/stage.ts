@@ -4,7 +4,8 @@ import { GROUND, buildAircraft } from './aircraft';
 // The scene that the site's pictures are taken from: one aircraft on a wet stand at night, the same
 // aircraft seen through its skin, and the same aircraft leaving at dawn. See README.md.
 
-export type Shot = { stand: number; xray: number; leave: number };
+/** `cam` looks at the aircraft from anywhere else: eye x y z, target x y z, lens. */
+export type Shot = { stand: number; xray: number; leave: number; cam?: number[] };
 export type Stage = {
   set: (s: Shot) => void;
   /** Where the failed valve is in the picture, from 0 to 1. */
@@ -201,7 +202,7 @@ export function createStage(el: HTMLCanvasElement): Stage {
   sun.position.set(-60, 14, 26);
   const fill = new THREE.HemisphereLight('#cfe6d8', '#6b5a30', 0);
   scene.add(sun, fill);
-  const fog = new THREE.FogExp2('#0b2018', 0.0062);
+  const fog = new THREE.FogExp2('#0b2018', phone() ? 0.0046 : 0.0062);
   scene.fog = fog;
 
   // ---- What each part of the page shows
@@ -212,14 +213,14 @@ export function createStage(el: HTMLCanvasElement): Stage {
   // eye x y z, target x y z, lens
   // Night shots share one camera position, so the see-through picture lies exactly over the painted one.
   const cams = (): Record<'open' | 'close' | 'away', Cam> => phone() ? {
-    open: [54, 2.2, -39, 2.6, 9.4, 3.4, 37], close: [30, 0, -21, 3, 1, 0, 40], away: [44, -13, 34, 0, 0, 0, 40],
+    open: [71, 3, -53, -1.3, 21, -2.6, 47], close: [30, 0, -21, 3, 1, 0, 40], away: [44, -13, 34, 0, 0, 0, 40],
   } : {
     open: [36, -0.4, -27.5, 1.2, 4.1, 1.4, 31], close: [27, -1.2, -13.5, 5.5, 0.9, 5.5, 34], away: [44, -15, 28, 0, 0, 0, 34],
   };
   const pose = () => {
     const c = cams();
     const [a, b] = [clamp(shot.stand), clamp(shot.xray)];
-    const v = shot.leave > 0 ? c.away : c.open.map((o, i) => mix(o, c.close[i], a));
+    const v = shot.cam ?? (shot.leave > 0 ? c.away : c.open.map((o, i) => mix(o, c.close[i], a)));
     eye.set(v[0], v[1], v[2]);
     look.set(v[3], v[4], v[5]);
     camera.position.copy(eye);

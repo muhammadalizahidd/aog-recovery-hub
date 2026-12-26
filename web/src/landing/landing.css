@@ -61,9 +61,10 @@
   .site { grid-template-columns: 1fr auto; } .site nav { display: none; } .compare-site, .limits { grid-template-columns: minmax(0, 1fr); } .race-key { grid-column: 1; margin-top: -10px; }
   .step-card { grid-template-columns: minmax(0, 1fr) auto; } .step-card > div { grid-column: 1 / -1; }
 }
-/* Tall screens get their own picture, taken from further away */
+/* Tall screens get their own picture, taken from further away. It is always exactly as wide as the screen, so the
+   whole aircraft fits. Its top fades out for very tall screens, and it sinks a little on short ones, below the buttons. */
 @media (max-aspect-ratio: 4/5) {
-  .plate { width: max(100vw, 54.55vh); aspect-ratio: .54546; transform-origin: 70% 76%; scale: calc(1 + .1 * var(--p)); } .valve { left: 81.8%; top: 76%; translate: -78% calc(-100% - 84px); } .valve::after { left: 78%; height: 66px; }
+  .plate { width: 100%; aspect-ratio: .45; bottom: min(0px, (100svh - 800px) * .4); scale: none; mask-image: linear-gradient(transparent, #000 14%); } .valve { left: 50.8%; top: 80.4%; translate: -50% calc(-100% - 84px); } .valve::after { height: 70px; }
   .stand-copy, .stand-cause { top: clamp(84px, 13vh, 150px); } .stand-copy { gap: 16px; }
 }
 @media (max-width: 700px) {
@@ -74,6 +75,6 @@
   .lanes-site { grid-template-columns: minmax(0, 1fr); } .lanes-site > ul { grid-template-rows: none; grid-template-columns: repeat(3, 1fr); gap: 6px; } .lanes-site li { align-content: end; text-align: center; } .lanes-site li b { font-size: 12px; line-height: 1.25; padding-bottom: 3px; } .lanes-site li span { display: none; } .lanes-site li.on b { box-shadow: 0 3px var(--gold); }
   .lanes-site > div { height: 430px; margin-top: 10px; }
   .step-card { position: sticky; bottom: 12px; padding: 18px; gap: 14px; } .step-card h3 { font-size: 20px; } .step-card > div { min-height: 104px; } .step-card button { min-width: 0; }
-  .away .jet { width: 150vw; right: -34vw; top: 12vh; } .away p { font-size: 17px; } .away .gold { width: 100%; }
+  .away .jet { width: 128vw; right: -33vw; top: 10vh; } .away p { font-size: 17px; } .away .gold { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .plate, .away .sky { scale: 1; } .away .jet { translate: none; rotate: none; } }

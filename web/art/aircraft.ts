@@ -12,15 +12,15 @@ const NOSE = 17.5;
 type P3 = [number, number, number];
 type Ring = P3[];
 
-/** Joins rings of points into one smooth surface. */
-function loft(rings: Ring[]) {
+/** Joins rings of points into one smooth surface. `along` is where each ring lies on its paint, from 0 to 1. */
+function loft(rings: Ring[], along = rings.map((_, i) => i / (rings.length - 1))) {
   const n = rings[0].length;
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
   rings.forEach((ring, i) => ring.forEach((p, j) => {
     pos.push(...p);
-    uv.push(i / (rings.length - 1), j / (n - 1));
+    uv.push(along[i], j / (n - 1));
   }));
   for (let i = 0; i < rings.length - 1; i++) {
     for (let j = 0; j < n - 1; j++) {
@@ -81,8 +81,9 @@ function table(rows: number[][]) {
 
 // Distance from the nose, half height, half width, height of the centre.
 const BODY = table([
-  [0, 0.02, 0.02, -0.62], [0.12, 0.27, 0.3, -0.61], [0.45, 0.54, 0.6, -0.57], [1.1, 0.85, 0.94, -0.48], [2, 1.15, 1.26, -0.34],
-  [3.1, 1.46, 1.53, -0.15], [4.3, 1.68, 1.7, -0.04], [5.6, 1.76, 1.76, 0], [8, 1.77, 1.77, 0], [22, 1.77, 1.77, 0], [24.5, 1.7, 1.69, 0.07],
+  // A round tip just under the middle, a windscreen that is steeper than the nose below it, then the full cabin.
+  [0, 0.01, 0.01, -0.36], [0.03, 0.18, 0.19, -0.36], [0.12, 0.36, 0.38, -0.36], [0.45, 0.66, 0.72, -0.35], [1.1, 0.96, 1.07, -0.33], [1.7, 1.16, 1.3, -0.28],
+  [2.7, 1.49, 1.54, -0.12], [3.6, 1.665, 1.68, -0.03], [4.6, 1.75, 1.755, 0], [5.6, 1.77, 1.77, 0], [8, 1.77, 1.77, 0], [22, 1.77, 1.77, 0], [24.5, 1.7, 1.69, 0.07],
   [27, 1.44, 1.42, 0.3], [30, 0.97, 0.95, 0.72], [33, 0.47, 0.46, 1.13], [34.6, 0.23, 0.22, 1.32], [35, 0.06, 0.06, 1.36],
 ]);
 const bodyPoint = (s: number, a: number): P3 => {
@@ -128,8 +129,8 @@ function bodyPaint(glow: boolean) {
         // Belly and tail in green, with a gold edge that climbs toward the fin.
         const edge = (o: number) => {
           c.beginPath();
-          c.moveTo(X(-1), Y(136 + o));
-          c.bezierCurveTo(X(9), Y(124 + o), X(17), Y(126 + o), X(22), Y(104 + o));
+          c.moveTo(X(-0.2), Y(180 + o));
+          c.bezierCurveTo(X(2.4), Y(122 + o), X(17), Y(126 + o), X(22), Y(104 + o));
           c.bezierCurveTo(X(25), Y(88 + o), X(26.5), Y(52 + o), X(28.2), Y(-6 + o));
           c.lineTo(W, Y(-6));
           c.lineTo(W, H / 2 + 1);
@@ -185,9 +186,9 @@ function bodyPaint(glow: boolean) {
         if (!glow) { c.strokeStyle = '#26443a'; c.lineWidth = 5; c.stroke(); }
       };
       const a = glow ? '#150e04' : '#07130f';
-      pane([[1.95, 2.5], [3.1, 2.5], [3.14, 30], [2.02, 36]], a);
-      pane([[2.05, 38.5], [3.18, 32], [3.62, 55], [2.52, 68]], a);
-      pane([[2.63, 69], [3.72, 56.5], [4.45, 64], [4.2, 78], [3.15, 80]], a);
+      pane([[1.8, 2.5], [2.56, 2.5], [2.62, 30], [1.88, 35]], a);
+      pane([[1.91, 37.5], [2.66, 32], [3.06, 55], [2.32, 65]], a);
+      pane([[2.42, 66], [3.15, 56.5], [3.8, 63], [3.62, 74], [2.86, 77]], a);
     });
   });
 }
@@ -252,7 +253,8 @@ export function buildAircraft(): Aircraft {
   // Fuselage
   const stations: number[] = [];
   for (let i = 0; i <= 130; i++) { const t = i / 130; stations.push(LENGTH * (t < 0.3 ? (t / 0.3) ** 2 * 0.2 : 0.2 + ((t - 0.3) / 0.7) * 0.8)); }
-  add(loft(bodyRings(stations, 72)), paint);
+  // The rings are closer together at the nose, so the paint must follow their real distance.
+  add(loft(bodyRings(stations, 72), stations.map((s) => s / LENGTH)), paint);
   draw(bodyRings([0.4, 1.1, 2, 3.1, 4.3, ...Array.from({ length: 25 }, (_, i) => 5.6 + i * 1.12), 34.4], 40), 1, 5);
 
   // Wing to body fairing

@@ -1,10 +1,11 @@
-import PDFDocument from 'pdfkit';
 import { DOCS, ROLES, STEPS } from '../../shared/rules.js';
 import { clock, duration, money } from './util.js';
 
 const NOTICE = 'SYNTHETIC DATA. Illustrative scenario only. Not evidence of conformity, eligibility or airworthiness.';
 
-function build(draw) {
+async function build(draw) {
+  // Loaded on first use: it is large, and most visits never make a PDF.
+  const { default: PDFDocument } = await import('pdfkit');
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'LETTER', margin: 56, bufferPages: true });
     const chunks = [];
