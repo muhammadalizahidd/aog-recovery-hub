@@ -342,7 +342,7 @@ table { width: 100%; border-collapse: collapse; margin: 10px 0 0; } th { text-al
   .lanes { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; } .lanes section { min-height: 0; } .lanes h2 { font-size: 14px; } .lanes section.empty { padding: 7px 10px; } .part { width: 100%; }
 
   /* Windows rise from the bottom, with the title and Close always in reach */
-  dialog, dialog.side { width: 100%; max-width: none; margin: auto 0 0; height: auto; max-height: 92dvh; border-radius: 20px 20px 0 0; } dialog[open], dialog.side[open] { animation: sheet .4s var(--out); }
+  dialog, dialog.side { width: 100%; max-width: none; margin: auto 0 0; height: fit-content; max-height: 92dvh; border-radius: 20px 20px 0 0; } dialog[open], dialog.side[open] { animation: sheet .4s var(--out); }
   .dialog, dialog.side .dialog { padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); } .dialog > header { position: sticky; top: 0; z-index: 1; width: calc(100% + 32px); margin: 0 -16px -5px; padding: 10px 16px 8px; background: var(--sheet); } .dialog > section > button.solid, .dialog > button.solid { width: 100%; }
 
   .kpis { margin-top: -36px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis li { padding: 11px 12px; } .kpis li:nth-child(odd) { border-left: 0; } .kpis li:nth-child(n + 3) { border-top: 1px solid var(--rule); } .kpis b { font-size: 23px; }

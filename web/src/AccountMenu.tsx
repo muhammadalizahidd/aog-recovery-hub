@@ -38,6 +38,7 @@ export function AccountMenu({ signOut }: { signOut: () => void }) {
       )}
       <hr />
       <Link to="/guide#roles" onClick={() => setAccountOpen(false)}>What each role can do</Link>
+      <Link to="/mobile" className="to-mobile">Mobile view</Link>
       <button type="button" onClick={() => { setAccountOpen(false); setSecret(true); }}>Change my password</button>
       {user.role === 'lead' && <button type="button" onClick={() => { setAccountOpen(false); setRestore(true); }}>Restore sample data</button>}
       <button type="button" onClick={signOut}>Sign out</button>

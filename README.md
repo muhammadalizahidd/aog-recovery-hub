@@ -16,6 +16,8 @@ Open http://localhost:4000. There is no database to install, and it works offlin
 
 New here? Sign in as the **AOG desk lead**, who can do every step, and read the [user guide](docs/USER_GUIDE.md).
 
+**Mobile view:** http://localhost:4000/mobile shows the whole app working inside a phone. On a real phone, the app itself opens in its phone layout.
+
 For development, `npm run dev` serves the web app on http://localhost:5173 with live reload.
 
 ## Connect Supabase (optional)

@@ -35,7 +35,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       <header className={`site${past ? ' solid-bar' : ''}`}>
         <a href="#top" className="brand"><Brand /></a>
         <nav aria-label="On this page"><a href="#recovery">The first report</a><a href="#compare">Suppliers</a><a href="#team">The team</a><a href="#limits">Who decides</a></nav>
-        <div><ThemeMenu /><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login" {...soon}>Sign in</Link></div>
+        <div><ThemeMenu /><Link className="button ghost to-mobile" to="/mobile">Mobile view</Link><Link className={`button ${past ? 'gold' : 'ghost'}`} to="/login" {...soon}>Sign in</Link></div>
       </header>
       <main>
         <Stand go={go} />

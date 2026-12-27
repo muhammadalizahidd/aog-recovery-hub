@@ -14,6 +14,7 @@ import { applyTheme } from './theme';
 import { Loading } from './ui';
 import { Landing } from './landing/Landing';
 import { Login } from './pages/Login';
+import { Mobile, inPhone } from './pages/Mobile';
 
 // The front page and the sign-in page come first. Everything behind them is a separate download.
 const loadFrame = () => import('./Frame');
@@ -38,6 +39,7 @@ function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const signedIn = Boolean(state);
   const { pathname } = useLocation();
+  const mobile = pathname === '/mobile';
   const navigate = useNavigate();
 
   const refresh = useCallback(async () => {
@@ -52,18 +54,18 @@ function App() {
     }
   }, []);
   // In the build without a server, asking for data starts a database in the page. A visitor who only
-  // looks at the front page never needs it.
-  const needed = !localFetch || pathname !== '/' || wasIn.before();
+  // looks at the front page never needs it. The mobile view asks for nothing: the app inside the phone does.
+  const needed = !mobile && (!localFetch || pathname !== '/' || wasIn.before());
   useEffect(() => {
     if (needed) refresh();
     if (needed && pathname !== '/') loadFrame().catch(() => {});
   }, [needed, refresh]);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || mobile) return;
     // Picks up changes made in another window, and AI drafts that finish later.
     const t = setInterval(() => document.visibilityState === 'visible' && refresh(), 3000);
     return () => clearInterval(t);
-  }, [signedIn, refresh]);
+  }, [signedIn, mobile, refresh]);
 
   const say = useCallback((text: string, bad?: boolean) => setNote({ text, bad, id: Date.now() }), []);
   useEffect(() => {
@@ -99,6 +101,7 @@ function App() {
     },
   }, [state, refresh, say, accountOpen]);
 
+  if (mobile) return <Mobile />;
   // Visitors see the front page at once, before the server has answered.
   if (!hub && pathname === '/' && (state === null || !wasIn.get())) return <Landing onSignIn={warm} />;
   if (state === undefined && (pathname !== '/login' || wasIn.get())) return <main className="page"><Loading error={failed} text={localFetch ? 'Starting. The first time takes a few seconds.' : undefined} /></main>;
@@ -127,6 +130,7 @@ const wasIn = {
 };
 
 applyTheme();
+document.documentElement.classList.toggle('in-phone', inPhone);
 createRoot(document.getElementById('root')!).render(
   <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
 );

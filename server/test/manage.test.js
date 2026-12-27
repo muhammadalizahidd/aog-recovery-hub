@@ -5,6 +5,12 @@ import { best, bring, call, current, desk, draftOf, flagged, get, live, ok, quot
 
 const history = async (match) => (await ok('viewer', 'GET', '/history')).some((e) => match.test(`${e.title} ${e.detail ?? ''}`));
 
+test('only this site may show the app in a frame', async () => {
+  const { headers } = await fetch(`${desk.base}/health`);
+  assert.equal(headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(headers.get('content-security-policy'), /frame-ancestors 'self'/);
+});
+
 test('suppliers: add, correct, ask, remove and put back', async () => {
   const v = { name: 'Pinetrail Spares', city: 'Omaha', email: 'aog@pinetrail.example' };
   const { id } = await ok('coordinator', 'POST', '/suppliers', v);
