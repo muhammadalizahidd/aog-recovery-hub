@@ -97,15 +97,18 @@
 }
 .tiny { float: right; display: inline-flex; gap: 10px; margin-left: 10px; } .declined .lines li { padding: 3px 0; } .declined h3 { margin-bottom: 4px; } .inbox details { margin-top: 14px; background: var(--sheet); border-radius: var(--r-big); box-shadow: var(--lift); padding: 6px 18px; } .inbox details > summary { font-weight: 600; } .inbox details .lines { display: block; margin: 0; } .inbox details .lines li { display: flex; background: none; box-shadow: none; border-radius: 0; padding: 9px 0; } .inbox details .lines li b { font-size: 13.5px; } .stand-note { display: flex; align-items: center; gap: 4px; }
 
-/* The mobile view: the app in a window as wide as a phone. The phone gets shorter on a low screen, never narrower. */
-.mobile { min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: var(--green); }
-.mobile > .button { position: absolute; top: 16px; left: 16px; color: #fff; background: none; border-color: #ffffff47; } .mobile > .button:focus-visible { outline-color: var(--gold); }
-.handset { position: relative; padding: 38px 11px 11px; border-radius: 52px; background: #0b0d0f; box-shadow: 0 0 0 2px #41494d, 0 0 0 5px #15191b, 0 34px 70px -20px #000c; }
-.handset::before { content: ''; position: absolute; top: 14px; left: 50%; translate: -50%; width: 92px; height: 12px; border-radius: 6px; background: #23292c; }
-/* The rim lies over the corners of the screen. Clipping alone leaves them ragged while a window is open in the app. */
-.handset::after { content: ''; position: absolute; inset: 38px 11px 11px; border-radius: 14px 14px 41px 41px; box-shadow: 0 0 0 11px #0b0d0f, 0 0 0 13px #41494d, 0 0 0 16px #15191b; pointer-events: none; }
-.handset iframe { display: block; border: 0; width: 390px; height: clamp(560px, 100dvh - 91px, 800px); clip-path: inset(0 round 14px 14px 41px 41px); background: var(--night); }
-@media (max-width: 760px) { .mobile { padding-top: 70px; } }
-/* A phone has no scroll bar beside the page. */
-.in-phone, .in-phone * { scrollbar-width: none; }
-.to-mobile { white-space: nowrap; } @media (max-width: 860px) { .to-mobile, .menu-panel a.to-mobile { display: none; } }
+/* The mobile view: the app in a window as wide as a phone, inside a drawn phone. Mobile.tsx scales the whole phone to the screen. */
+.mobile { height: 100dvh; display: grid; place-items: center; background: radial-gradient(70% 80% at 50% 42%, var(--green-2), var(--green) 55%, var(--night)); overflow: hidden; }
+.mobile > .button { position: absolute; z-index: 1; top: 16px; left: 16px; color: #fff; background: #ffffff14; border-color: #ffffff47; } .mobile > .button:focus-visible { outline-color: var(--gold); }
+.handset { position: relative; width: 405px; height: 842px; transform-origin: 0 0; padding: 15px; border-radius: 62px; background: linear-gradient(100deg, #8d959b, #4b5257 7%, #30363a 50%, #4b5257 93%, #969ea4); box-shadow: 0 40px 70px -24px #000000b0, 0 12px 26px -10px #00000080; }
+/* The buttons on the sides: volume on the left, power on the right */
+.keys, .keys::before, .keys::after { content: ''; position: absolute; width: 4px; border-radius: 3px 0 0 3px; background: linear-gradient(#79828a, #3c4347); } .keys { left: -3px; top: 128px; height: 30px; } .keys::before { top: 56px; height: 56px; } .keys::after { top: 124px; height: 56px; }
+.handset::before { content: ''; position: absolute; right: -3px; top: 206px; width: 4px; height: 84px; border-radius: 0 3px 3px 0; background: linear-gradient(#79828a, #3c4347); }
+.handset-screen { position: relative; height: 100%; border-radius: 47px; background: var(--night); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 0 11px #07090a; }
+.handset-status { flex: none; height: 46px; padding: 6px 25px 0 33px; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center; color: #fff; font-size: 14.5px; font-weight: 640; } .handset-status i { height: 27px; border-radius: 14px; background: #000; } .handset-status span:last-child { display: flex; justify-content: end; gap: 5px; } .handset-status svg:last-child { width: 21px; height: 21px; margin: -2px 0; }
+.handset iframe { flex: 1; width: 100%; border: 0; border-radius: 0 0 47px 47px; background: var(--night); }
+.handset-screen::after { content: ''; position: absolute; bottom: 7px; left: 50%; translate: -50%; width: 124px; height: 5px; border-radius: 3px; background: #7d868ccc; pointer-events: none; }
+/* Inside the phone: no scroll bar beside the page, and room at the bottom for the rounded corners. */
+.in-phone, .in-phone * { scrollbar-width: none; } .in-phone .acts { padding-bottom: 24px; } .in-phone .dialog { padding-bottom: 36px; } .in-phone .foot { padding-bottom: 34px; }
+/* The way there, in the bar of every page. On a real phone there is no need for it. */
+.button.to-mobile, .button.to-mobile:hover { white-space: nowrap; color: var(--gold); border-color: var(--gold); background: none; } .button.to-mobile:hover { background: #ffffff14; } .top > .to-mobile { min-height: 36px; margin-left: 8px; } @media (max-width: 1040px) { .top > .to-mobile { font-size: 0; gap: 0; padding: 0 11px; margin-left: 0; } } @media (max-width: 860px) { .button.to-mobile { display: none; } }

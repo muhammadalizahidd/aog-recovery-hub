@@ -360,5 +360,6 @@ table { width: 100%; border-collapse: collapse; margin: 10px 0 0; } th { text-al
 }
 @keyframes sheet { from { transform: translateY(100%); } }
 @media (max-width: 410px) { .menu-button .avatar { display: none; } .menu-button { padding-left: 12px; } }
+@media (max-width: 380px) { .top .brand { font-size: 14px; gap: 7px; } .top .brand svg { width: 22px; } .menu-button { padding-right: 8px; gap: 6px; } }
 @media (max-width: 350px) { .top .brand { font-size: 13px; gap: 6px; } .top .brand svg { width: 20px; } .top .menu-button b { font-size: 12px; } .menu-button { padding: 0 8px; gap: 4px; } .main-nav.phone a { font-size: 12.5px; padding-inline: 6px; } .title .reg, .elapsed b { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }

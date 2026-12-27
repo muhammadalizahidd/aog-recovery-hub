@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
+import { Smartphone } from 'lucide-react';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AccountMenu } from './AccountMenu';
 import { useHub } from './api';
 import { Board } from './pages/Board';
@@ -43,6 +44,7 @@ export default function Frame({ signOut }: { signOut: () => void }) {
       <header className="top">
         <NavLink to="/dashboard" className="brand"><Brand /></NavLink>
         <nav className="main-nav" aria-label="Main">{links}</nav>
+        <Link to="/mobile" className="button to-mobile" title="Mobile view"><Smartphone aria-hidden="true" />Mobile view</Link>
         <ThemeMenu />
         <AccountMenu signOut={signOut} />
       </header>
